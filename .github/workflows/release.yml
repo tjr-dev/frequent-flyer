@@ -19,7 +19,7 @@ jobs:
           - os: macos-15-intel
             asset: Sidequest-Sniper-mac-intel.zip
             # cryptography 49+ ships no Intel Mac wheels; a source build links the wrong OpenSSL
-            pin: "cryptography<49"
+            pin: cryptography==48.0.1
           - os: windows-latest
             asset: Sidequest-Sniper-windows.exe
           - os: ubuntu-latest
