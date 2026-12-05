@@ -1,4 +1,5 @@
-"""python -m sniper          start the web app + daily scheduler
+"""python -m sniper          start the multi-user web app + daily scheduler
+python -m sniper app      desktop mode: just you, no sign-in, opens your browser
 python -m sniper run-now  run today's check for every user once, then exit (for cron / CI)"""
 from __future__ import annotations
 
@@ -8,6 +9,11 @@ import threading
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["app"]:
+        import os
+        os.environ["SNIPER_LOCAL"] = "1"
+        from . import desktop
+        return desktop.main(argv[1:])
     from . import config, db, runner
     db.init()
     if argv[:1] == ["run-now"]:

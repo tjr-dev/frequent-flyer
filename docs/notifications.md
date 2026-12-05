@@ -2,7 +2,7 @@
 
 Deal alerts arrive as push notifications through **[ntfy](https://ntfy.sh)**, a free, open-source notification service. There's no account: you subscribe to a *topic* (a name), and the sniper posts to it.
 
-Your sniper account already has a random topic, like `sniper-3f9a1c0b2d4e`. Find it in **Settings → Phone alerts**.
+Your sniper already has a random topic, like `sniper-3f9a1c0b2d4e`. Find it in **Settings → Phone alerts**.
 
 ## iPhone
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import ssl
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -22,8 +23,18 @@ class NoResults(RuntimeError):
 
 
 def get_json(url: str, timeout: int = 60) -> dict:
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout, context=_CTX) as r:
-        return json.loads(r.read().decode())
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout, context=_CTX) as r:
+            return json.loads(r.read().decode())
+    except urllib.error.HTTPError as e:
+        # A bad key (401) or an empty account (429) comes back as an HTTP error with {"error": "..."}: surface that message.
+        try:
+            body = json.loads(e.read().decode())
+        except Exception:
+            raise e
+        if isinstance(body, dict) and body.get("error"):
+            return body
+        raise
 
 
 def account(key: str) -> dict:

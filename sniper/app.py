@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, db, flights, notify, planner, runner, security
+from . import __version__, config, db, flights, notify, planner, runner, security
 
 STATIC = Path(__file__).resolve().parent / "static"
 COOKIE = "sniper_session"
@@ -28,6 +28,9 @@ app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 @app.middleware("http")
 async def csrf_and_headers(request: Request, call_next):
+    # Desktop mode has no sign-in, so only answer to our own address (blocks DNS-rebinding pages).
+    if config.LOCAL and request.headers.get("host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+        return JSONResponse({"detail": "Wrong host"}, status_code=403)
     # Mutating API calls must carry a custom header, which a cross-site form or image can't send.
     if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD") and request.headers.get("x-sniper") != "1":
         return JSONResponse({"detail": "Missing X-Sniper header"}, status_code=403)
@@ -56,7 +59,21 @@ def date_or_none(s, field):
         raise HTTPException(422, f"{field}: not a date")
 
 
+def local_user() -> dict:
+    """Desktop mode: the one person using this computer, created on first visit."""
+    with db.conn() as c:
+        row = c.execute("SELECT * FROM users ORDER BY id LIMIT 1").fetchone()
+        if not row:
+            st = {"ntfy": {"server": "https://ntfy.sh", "topic": "sniper-" + secrets.token_hex(6)}}
+            c.execute("INSERT INTO users (username, pw, created, settings) VALUES (?,?,?,?)",
+                      ("me", security.hash_password(secrets.token_urlsafe(24)), dt.datetime.now().isoformat(), db.dumps(st)))
+            row = c.execute("SELECT * FROM users ORDER BY id LIMIT 1").fetchone()
+    return dict(row)
+
+
 def current_user(request: Request) -> dict:
+    if config.LOCAL:
+        return local_user()
     tok = request.cookies.get(COOKIE)
     if tok:
         with db.conn() as c:
@@ -86,6 +103,8 @@ def me_payload(u: dict) -> dict:
         "last_run": u.get("last_run"),
         "run_hour": config.RUN_HOUR,
         "invite_required": bool(config.INVITE_CODE),
+        "local": config.LOCAL,
+        "version": __version__,
     }
 
 
@@ -98,7 +117,7 @@ class Creds(BaseModel):
 
 @app.get("/api/config")
 def public_config():
-    return {"invite_required": bool(config.INVITE_CODE)}
+    return {"invite_required": bool(config.INVITE_CODE), "local": config.LOCAL}
 
 
 @app.post("/api/signup")
@@ -403,6 +422,43 @@ def delete_account(resp: Response, u=Depends(current_user)):
             c.execute(f"DELETE FROM {tbl} WHERE user_id=?", (u["id"],))
         c.execute("DELETE FROM users WHERE id=?", (u["id"],))
     resp.delete_cookie(COOKIE)
+    return {"ok": True}
+
+
+# ---------- desktop app ----------
+class AutostartIn(BaseModel):
+    on: bool
+
+
+def local_only():
+    if not config.LOCAL:
+        raise HTTPException(404, "Only in the desktop app")
+
+
+@app.get("/api/app", dependencies=[Depends(local_only)])
+def app_info():
+    from . import desktop
+    return {"version": __version__, "data": str(config.DATA),
+            "autostart": desktop.autostart_supported() and desktop.autostart_enabled(),
+            "autostart_supported": desktop.autostart_supported()}
+
+
+@app.put("/api/app/autostart", dependencies=[Depends(local_only)])
+def app_autostart(body: AutostartIn):
+    from . import desktop
+    try:
+        desktop.set_autostart(body.on)
+    except Exception as e:
+        raise HTTPException(400, str(e))
+    return app_info()
+
+
+@app.post("/api/app/quit", dependencies=[Depends(local_only)])
+def app_quit():
+    quit_fn = getattr(app.state, "quit", None)
+    if not quit_fn:
+        raise HTTPException(400, "Not running as the desktop app")
+    threading.Timer(0.3, quit_fn).start()
     return {"ok": True}
 
 

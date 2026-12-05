@@ -80,7 +80,8 @@ const I = {
   auto: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/></svg>',
   star: '<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4 6.1 20.5l1.2-6.5L2.5 9.4l6.6-.9z"/></svg>',
 };
-const LOGO = '<svg class="brand-mark" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="var(--accent)"/><circle cx="32" cy="32" r="17" fill="none" stroke="#fff" stroke-width="3"/><path d="M32 9v9M32 46v9M9 32h9M46 32h9" stroke="#fff" stroke-width="3" stroke-linecap="round"/><path d="M24.5 35.5l14-14 3 3-14 14-4.5 1.5z" fill="#fff"/></svg>';
+const LOGO = '<svg class="brand-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></svg>';
+const BRAND = `<span class="brand">${LOGO}<span>Sidequest Sniper</span></span>`;
 
 /* ---------- theme ---------- */
 function getTheme() { try { return localStorage.getItem("sniper-theme") || "auto"; } catch (_) { return "auto"; } }
@@ -98,32 +99,20 @@ applyTheme(getTheme());
 
 /* ---------- auth ---------- */
 function renderAuth(mode = "in") {
-  const demo = [["HNL", "Oahu", "$327", "TRACKING"], ["MEX", "Mexico City", "$244", "DEAL"], ["SJU", "San Juan", "$306", "DEAL"], ["GUA", "Guatemala", "$571", "TRACKING"]];
   $("#app").innerHTML = `
   <div class="auth">
-    <section class="auth-art">
-      <div class="brand">${LOGO}<span class="brand-name">Sidequest <em>Sniper</em></span></div>
-      <div>
-        <h1>Cheap flights for the weekends <em>you're actually free.</em></h1>
-        <p>Tell it where you want to go and which weekends work. It quietly checks Google Flights every day and pings your phone when a fare drops.</p>
+    <form class="auth-box" id="auth">
+      ${BRAND}
+      <h1>${mode === "in" ? "Sign in" : "Create an account"}</h1>
+      <p class="muted">${mode === "in" ? "Cheap flights for the weekends you're free." : "You'll add your own SerpApi key next."}</p>
+      <div class="seg" role="tablist"><button type="button" class="${mode === "in" ? "on" : ""}" data-mode="in">Sign in</button><button type="button" class="${mode === "up" ? "on" : ""}" data-mode="up">Create account</button></div>
+      <div class="stack">
+        <label class="field"><span>Username</span><input class="input" name="username" autocomplete="username" required minlength="3" maxlength="32"></label>
+        <label class="field"><span>Password</span><input class="input" type="password" name="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" required minlength="${mode === "up" ? 8 : 1}"></label>
+        ${mode === "up" && S.cfg.invite_required ? `<label class="field"><span>Invite code</span><input class="input" name="invite" required><small>Ask whoever runs this sniper.</small></label>` : ""}
+        <button class="btn primary" data-busy="${mode === "in" ? "Signing in" : "Creating"}">${mode === "in" ? "Sign in" : "Create account"}</button>
       </div>
-      <div class="board-rows" aria-hidden="true">
-        ${demo.map(([c, n, p, s]) => `<div class="board-row"><span class="code">${c}</span><span>${n}</span><span class="px">${p}</span><span class="st ${s === "DEAL" ? "" : "wait"}">${s}</span></div>`).join("")}
-      </div>
-    </section>
-    <section class="auth-form">
-      <form class="auth-box" id="auth">
-        <h2>${mode === "in" ? "Welcome back" : "Get set up"}</h2>
-        <p class="muted">${mode === "in" ? "Sign in to your sniper." : "Make an account. You'll add your own SerpApi key next."}</p>
-        <div class="seg" role="tablist"><button type="button" class="${mode === "in" ? "on" : ""}" data-mode="in">Sign in</button><button type="button" class="${mode === "up" ? "on" : ""}" data-mode="up">Create account</button></div>
-        <div class="stack">
-          <label class="field"><span>Username</span><input class="input" name="username" autocomplete="username" required minlength="3" maxlength="32"></label>
-          <label class="field"><span>Password</span><input class="input" type="password" name="password" autocomplete="${mode === "in" ? "current-password" : "new-password"}" required minlength="${mode === "up" ? 8 : 1}"></label>
-          ${mode === "up" && S.cfg.invite_required ? `<label class="field"><span>Invite code</span><input class="input" name="invite" required><small>Ask whoever runs this sniper.</small></label>` : ""}
-          <button class="btn primary" data-busy="${mode === "in" ? "Signing in" : "Creating"}">${mode === "in" ? "Sign in" : "Create account"}</button>
-        </div>
-      </form>
-    </section>
+    </form>
   </div>`;
   $$("[data-mode]").forEach((b) => (b.onclick = () => renderAuth(b.dataset.mode)));
   $("#auth").onsubmit = (e) => {
@@ -143,63 +132,51 @@ const route = () => (location.hash.replace(/^#\/?/, "").split("/")[0] || "board"
 
 function quotaPill() {
   const q = S.me.quota;
-  if (!S.me.key.set || !q) return `<a class="quota-pill" href="#/settings" style="text-decoration:none"><span class="lbl">No SerpApi key yet</span></a>`;
-  const per = q.per_month || 250, pct = Math.max(0, Math.min(1, (q.left ?? 0) / per));
-  const r = 7, c = 2 * Math.PI * r;
-  return `<span class="quota-pill" title="Searches left until ${esc(q.renews || "renewal")}">
-    <svg class="ring" viewBox="0 0 18 18"><circle cx="9" cy="9" r="${r}" fill="none" stroke="var(--line-2)" stroke-width="2.5"/><circle cx="9" cy="9" r="${r}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="${c * pct} ${c}" transform="rotate(-90 9 9)" stroke-linecap="round"/></svg>
-    <b>${q.left ?? "?"}</b><span class="lbl">searches left</span></span>`;
+  if (!S.me.key.set || !q) return `<a class="quota" href="#/settings/s-key">No SerpApi key yet</a>`;
+  const per = q.per_month || 250, pct = Math.max(0, Math.min(100, (q.left ?? 0) / per * 100));
+  return `<div class="quota" title="Searches left until ${esc(q.renews || "renewal")}"><span><b>${q.left ?? "?"}</b> / ${per} searches left</span><div class="bar"><i style="width:${pct}%"></i></div></div>`;
 }
 
 function renderShell() {
   const r = route();
   $("#app").innerHTML = `
-  <header class="topbar">
-    <a class="brand" href="#/board">${LOGO}<span class="brand-name">Sidequest <em>Sniper</em></span></a>
-    <nav class="nav">${Object.entries(ROUTES).map(([k, [n, ic]]) => `<a href="#/${k}" class="${k === r ? "on" : ""}">${ic}<span>${n}</span></a>`).join("")}</nav>
-    <div class="top-right">${quotaPill()}<button class="icon-btn" id="theme" title="Theme">${I[{ auto: "auto", light: "sun", dark: "moon" }[getTheme()]]}</button></div>
-  </header>
-  <main class="shell" id="page"></main>`;
+  <div class="layout">
+    <aside class="side">
+      <a href="#/board" style="text-decoration:none">${BRAND}</a>
+      <nav class="nav">${Object.entries(ROUTES).map(([k, [n, ic]]) => `<a href="#/${k}" class="${k === r ? "on" : ""}">${ic}<span>${n}</span></a>`).join("")}</nav>
+      <div class="side-foot">${quotaPill()}<div class="side-row"><span>v${esc(S.me.version || "")}</span><button class="icon-btn" id="theme" title="Theme">${I[{ auto: "auto", light: "sun", dark: "moon" }[getTheme()]]}</button></div></div>
+    </aside>
+    <main class="main"><div class="page" id="page"></div></main>
+  </div>`;
   $("#theme").onclick = cycleTheme;
   ({ board: pageBoard, trips: pageTrips, calendar: pageCalendar, settings: pageSettings }[r] || pageBoard)();
 }
-const refreshPill = () => { const p = $(".quota-pill"); if (p) p.outerHTML = quotaPill(); };
+const refreshPill = () => { const p = $(".quota"); if (p) p.outerHTML = quotaPill(); };
 
 /* ---------- board ---------- */
 function spark(hist) {
   if (!hist || hist.length < 2) return "";
-  const w = 96, h = 28, lo = Math.min(...hist), hi = Math.max(...hist), span = hi - lo || 1;
+  const w = 72, h = 22, lo = Math.min(...hist), hi = Math.max(...hist), span = hi - lo || 1;
   const pts = hist.map((v, i) => [i * (w - 6) / (hist.length - 1) + 3, h - 4 - (v - lo) / span * (h - 8)]);
   const last = pts[pts.length - 1];
-  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-label="Price history"><path d="M${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" L")}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2.6"/></svg>`;
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-label="Price history"><path d="M${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" L")}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2"/></svg>`;
 }
 
-function ticket(c) {
-  const hub = (S.me.settings.hub || "").split(",")[0] || "HOME";
-  const lvl = c.level ? `<span class="pill ${c.level === "low" ? "low" : c.level === "high" ? "high" : ""}">Google: ${esc(c.level)}${c.typical_lo ? ` · usually ${money(c.typical_lo)}–${money(c.typical_hi)}` : ""}</span>` : "";
-  const target = c.target ? `<small>target ${money(c.target)}</small>` : "<small>&nbsp;</small>";
-  return `<article class="card ticket ${c.deal ? "is-deal" : ""}">
-    <div class="stub"><span class="dest">${esc(c.to.split(",")[0])}</span><small>${c.deal ? "Deal" : esc(c.want)}</small></div>
-    <div class="main">
-      <div class="top">
-        <div style="min-width:0"><div class="name">${esc(c.name)}</div><div class="when">${fmtRange(c.out, c.back)}</div></div>
-        <div class="price">${money(c.price)}${target}</div>
-      </div>
-      <div class="route"><span>${esc(c.origin ? c.origin.split(",")[0] : hub)}</span><span class="line">${I.plane}</span><span>${esc(c.to.split(",")[0])}</span></div>
-      <div class="meta">
-        ${c.deal ? `<span class="pill deal dot">Worth grabbing</span>` : ""}
-        ${c.airline ? `<span class="pill">${esc(c.airline)}</span>` : ""}
-        ${c.stops !== null && c.stops !== undefined ? `<span class="pill">${stopsText(c.stops)}</span>` : ""}
-        ${lvl}
-        ${c.cheapest ? `<span class="pill" title="Your preferred airline was close enough">cheapest ${money(c.cheapest)} · ${esc(c.cheapest_airline)}</span>` : ""}
-      </div>
-      <div class="foot">
-        <span class="muted" style="font-size:12.5px">Checked ${ago(c.checked)}${c.low && c.low < c.price ? ` · low ${money(c.low)}` : ""}</span>
-        ${spark(c.history)}
-        ${c.url ? `<a href="${esc(c.url)}" target="_blank" rel="noopener">Book ↗</a>` : ""}
-      </div>
-    </div>
-  </article>`;
+function fareRow(c) {
+  const bits = [fmtRange(c.out, c.back), c.airline, stopsText(c.stops)].filter(Boolean);
+  const hint = [];
+  if (c.level) hint.push(`Google: ${c.level}${c.typical_lo ? ` (usually ${money(c.typical_lo)}–${money(c.typical_hi)})` : ""}`);
+  if (c.cheapest) hint.push(`cheapest ${money(c.cheapest)} on ${c.cheapest_airline}`);
+  if (c.low && c.low < c.price) hint.push(`lowest seen ${money(c.low)}`);
+  hint.push(`checked ${ago(c.checked)}`);
+  return `<div class="fare ${c.deal ? "deal" : ""}" title="${esc(hint.join(" · "))}">
+    <span class="code">${esc(c.to.split(",")[0])}</span>
+    <div style="min-width:0"><div class="f-name">${c.deal ? '<span class="dot deal"></span>' : ""}${esc(c.name)}${c.level === "low" && !c.deal ? '<span class="pill low">low</span>' : ""}</div>
+      <div class="f-sub">${esc(bits.join(" · "))}</div></div>
+    <span class="f-spark">${spark(c.history)}</span>
+    <div class="f-price">${money(c.price)}<small>${c.target ? `target ${money(c.target)}` : esc(c.want === "maybe" ? "if cheap" : c.want)}</small></div>
+    ${c.url ? `<a class="f-book" href="${esc(c.url)}" target="_blank" rel="noopener">Book ↗</a>` : "<span></span>"}
+  </div>`;
 }
 
 function setupSteps() {
@@ -211,8 +188,8 @@ function setupSteps() {
     ["First trip", "A place, a target price, and when.", S.trips.length > 0, "#/trips", "Add a trip"],
   ];
   if (steps.every((s) => s[2])) return "";
-  return `<div class="section-title">Get set up</div><div class="setup">${steps.map(([h, p, done, href, go], i) =>
-    `<a class="card step ${done ? "done" : ""}" href="${href}"><span class="num">0${i + 1}</span><h3>${h}</h3><p>${p}</p><span class="go">${done ? "Done ✓" : go + " →"}</span></a>`).join("")}</div>`;
+  return `<div class="section-title">Get set up <span class="n">${steps.filter((s) => s[2]).length}/${steps.length}</span></div><div class="list">${steps.map(([h, p, done, href, go]) =>
+    `<a class="list-row ${done ? "done" : ""}" href="${href}"><span class="check"></span><div><b>${h}</b><div class="muted" style="font-size:12.5px">${p}</div></div><span class="go">${done ? "" : go + " →"}</span></a>`).join("")}</div>`;
 }
 
 async function pageBoard() {
@@ -226,21 +203,21 @@ async function pageBoard() {
   const nextRun = b.last_run === iso(new Date()) ? `tomorrow after ${b.run_hour}:00` : `today after ${b.run_hour}:00`;
   page.innerHTML = `
     <div class="page-head">
-      <div><h1>${deals.length ? `<em>${deals.length}</em> fare${deals.length > 1 ? "s" : ""} worth grabbing` : "Your departures board"}</h1>
+      <div><h1>${deals.length ? `${deals.length} fare${deals.length > 1 ? "s" : ""} worth grabbing` : "Board"}</h1>
       <p>${b.cards.length ? `Watching ${b.cards.length} trip${b.cards.length > 1 ? "s" : ""} & dates. Next check ${nextRun}.` : "Prices show up here after the first check."}</p></div>
       <button class="btn primary" id="runnow" data-busy="Checking">${I.bolt}Check now</button>
     </div>
     ${setupSteps()}
-    <div class="stats">
-      <div class="card stat"><div class="k">Searches left</div><div class="v">${q ? q.left : "—"} <small>/ ${per}</small></div><div class="meter"><i style="width:${q ? Math.max(2, Math.min(100, q.left / per * 100)) : 0}%"></i></div><div class="muted" style="font-size:12.5px;margin-top:8px">${q && q.renews ? `Renews ${fmtDay(q.renews)}` : "Add a key to see your quota"}</div></div>
-      <div class="card stat"><div class="k">Today's budget</div><div class="v">${b.budget} <small>searches</small></div><div class="muted" style="font-size:12.5px;margin-top:8px">Spread evenly until your plan renews</div></div>
-      <div class="card stat"><div class="k">Last check</div><div class="v" style="font-size:30px">${b.last_run ? ago(b.last_run) : "Not yet"}</div><div class="muted" style="font-size:12.5px;margin-top:8px">Daily, after ${b.run_hour}:00</div></div>
+    <div class="list stats" style="margin-top:${setupSteps() ? "12px" : "0"}">
+      <div><div class="k">Searches left</div><div class="v">${q ? q.left : "—"} <small>/ ${per}<span class="x">${q && q.renews ? ` · renews ${fmtDay(q.renews)}` : ""}</span></small></div><div class="bar"><i style="width:${q ? Math.max(1, Math.min(100, q.left / per * 100)) : 0}%"></i></div></div>
+      <div><div class="k">Today's budget</div><div class="v">${b.budget} <small>searches</small></div></div>
+      <div><div class="k">Last check</div><div class="v">${b.last_run ? ago(b.last_run) : "not yet"} <small class="x">· daily after ${b.run_hour}:00</small></div></div>
     </div>
-    ${deals.length ? `<div class="section-title">Worth grabbing</div><div class="tickets">${deals.map(ticket).join("")}</div>` : ""}
-    ${rest.length ? `<div class="section-title">Watching</div><div class="tickets">${rest.map(ticket).join("")}</div>` : ""}
-    ${!b.cards.length && S.trips.length && S.me.key.set ? `<div class="card empty"><h3>Nothing checked yet</h3><p>Hit <b>Check now</b> to run the first search, or wait for the daily check.</p></div>` : ""}
-    ${b.next.length ? `<div class="section-title">Up next</div><div class="next-list">${b.next.map((n) => `<span class="next-chip"><b>${esc(n.to.split(",")[0])}</b>${esc(n.name)} · <span class="muted">${fmtDay(n.out)} → ${fmtDay(n.back)}</span></span>`).join("")}</div>` : ""}
-    ${S.runs.length ? `<div class="section-title">Recent checks</div><div class="log">${S.runs.slice(0, 6).map(runRow).join("")}</div>` : ""}`;
+    ${deals.length ? `<div class="section-title">Worth grabbing <span class="n">${deals.length}</span></div><div class="list">${deals.map(fareRow).join("")}</div>` : ""}
+    ${rest.length ? `<div class="section-title">Watching <span class="n">${rest.length}</span></div><div class="list">${rest.map(fareRow).join("")}</div>` : ""}
+    ${!b.cards.length && S.trips.length && S.me.key.set ? `<div class="card empty" style="margin-top:16px"><h3>Nothing checked yet</h3><p>Hit <b>Check now</b> to run the first search, or wait for the daily check.</p></div>` : ""}
+    ${b.next.length ? `<div class="section-title">Up next</div><div class="next-list">${b.next.map((n) => `<span class="next-chip"><b>${esc(n.to.split(",")[0])}</b>${esc(n.name)} <span class="muted">${fmtDay(n.out)} → ${fmtDay(n.back)}</span></span>`).join("")}</div>` : ""}
+    ${S.runs.length ? `<div class="section-title">Recent checks</div><div class="list log">${S.runs.slice(0, 6).map(runRow).join("")}</div>` : ""}`;
   $("#runnow").onclick = () => runNow($("#runnow"));
 }
 
@@ -249,7 +226,7 @@ function runRow(r) {
   const lines = (r.lines || []).map((l) => l.error
     ? `<tr><td>${esc(l.trip)}</td><td class="muted">${fmtDay(l.out)} → ${fmtDay(l.back)}</td><td class="muted" colspan="2">${esc(l.error)}</td></tr>`
     : `<tr><td>${esc(l.trip)}</td><td class="muted">${fmtDay(l.out)} → ${fmtDay(l.back)}</td><td>${l.deal ? '<span class="pill deal">deal</span>' : ""}</td><td class="num">${money(l.price)}</td></tr>`).join("");
-  return `<details class="card"><summary><b>${when.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</b>
+  return `<details><summary><b>${when.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</b>
     <span class="muted">${when.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })} · ${r.kind}</span>
     <span style="margin-left:auto" class="muted">${r.error ? esc(r.error) : `${r.searches} search${r.searches === 1 ? "" : "es"} · ${r.alerts} alert${r.alerts === 1 ? "" : "s"}`}</span></summary>
     ${lines ? `<table>${lines}</table>` : ""}</details>`;
@@ -293,19 +270,18 @@ async function pageTrips() {
   const order = { must: 0, keen: 1, maybe: 2, paused: 3 };
   const trips = [...S.trips].sort((a, b) => order[a.want] - order[b.want] || a.name.localeCompare(b.name));
   page.innerHTML = `
-    <div class="page-head"><div><h1>Where to?</h1><p>Places you'd go. Flexible trips get checked across your free weekends; dated ones on exactly those days.</p></div>
+    <div class="page-head"><div><h1>Trips</h1><p>Flexible trips are checked across your free weekends; dated ones on exactly those days.</p></div>
     <button class="btn primary" id="add">${I.plus}Add trip</button></div>
-    ${trips.length ? `<div class="trip-list">${trips.map((t) => `
-      <article class="card trip ${t.want === "paused" ? "paused" : ""}" data-id="${t.id}" tabindex="0">
-        <div class="t-head"><span class="codes">${esc(t.to.replaceAll(",", " · "))}</span><span class="pill ${t.want === "must" ? "must" : ""}">${WANT[t.want]}</span></div>
-        <h3>${esc(t.name)}</h3>
-        <div class="sum">${tripSummary(t)}</div>
-        <div class="muted" style="font-size:13.5px">${t.target ? `Target ${money(t.target)}` : "No target: alerts when Google says it's low"}${best[t.id] ? ` · best seen <span class="best" style="color:var(--ink)">${money(best[t.id].price)}</span>` : ""}</div>
-      </article>`).join("")}</div>`
-    : `<div class="card empty"><h3>No trips yet</h3><p>Add somewhere you'd fly to: a city for any free weekend, or a festival on fixed dates.</p><button class="btn primary" id="add2" style="margin-top:12px">${I.plus}Add your first trip</button></div>`}`;
+    ${trips.length ? `<div class="list">${trips.map((t) => `
+      <div class="list-row click trip-row ${t.want === "paused" ? "paused" : ""}" data-id="${t.id}" tabindex="0">
+        <div style="min-width:0"><div><span class="t-name">${esc(t.name)}</span><span class="t-codes">${esc(t.to.replaceAll(",", " "))}</span></div><div class="t-sum">${tripSummary(t)}</div></div>
+        <div class="t-right"><span class="pill ${t.want === "must" ? "must" : ""}">${WANT[t.want]}</span>
+          <span class="t-price">${best[t.id] ? money(best[t.id].price) : "—"}<small>${t.target ? `target ${money(t.target)}` : "no target"}</small></span></div>
+      </div>`).join("")}</div>`
+    : `<div class="card empty"><h3>No trips yet</h3><p>Add somewhere you'd fly to: a city for any free weekend, or a festival on fixed dates.</p><button class="btn primary" id="add2" style="margin-top:10px">${I.plus}Add your first trip</button></div>`}`;
   $("#add").onclick = () => tripModal();
   const a2 = $("#add2"); if (a2) a2.onclick = () => tripModal();
-  $$(".trip").forEach((el) => {
+  $$(".trip-row").forEach((el) => {
     const open = () => tripModal(S.trips.find((t) => t.id === +el.dataset.id));
     el.onclick = open; el.onkeydown = (e) => { if (e.key === "Enter") open(); };
   });
@@ -418,14 +394,14 @@ async function pageCalendar() {
   const days = new Set(av.days_off || []);
   const DAYS = { wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
   page.innerHTML = `
-    <div class="page-head"><div><h1>When you're free</h1><p>Tap a weekend to <b>star</b> it (checked most), tap again to mark it <b>off</b> (never checked), again to clear. Flexible trips fill your free weekends.</p></div></div>
+    <div class="page-head"><div><h1>Calendar</h1><p>Tap a weekend to <b>star</b> it (checked most), tap again to mark it <b>off</b> (never checked), again to clear. Flexible trips fill your free weekends.</p></div></div>
     <div class="card cal-controls">
       <label class="field"><span>Usually leave</span><select class="input" id="leave">${Object.entries(DAYS).map(([k, v]) => `<option value="${k}" ${av.leave_day === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="field"><span>Usually back</span><select class="input" id="backd"><option value="sun" ${av.back_day === "sun" ? "selected" : ""}>Sunday</option><option value="mon" ${av.back_day === "mon" ? "selected" : ""}>Monday</option></select></label>
       <label class="field"><span>Free from</span><input class="input" type="date" id="from" value="${esc(av.from || "")}"></label>
       <label class="field"><span>Until</span><input class="input" type="date" id="to" value="${esc(av.to || "")}"></label>
     </div>
-    <div class="card panel" style="margin-top:14px">
+    <div class="card panel" style="margin-top:12px">
       <div class="row" style="align-items:flex-end">
         <label class="field" style="flex:0 1 240px"><span>Days off (holidays)</span><input class="input" type="date" id="dayoff"></label>
         <button class="btn" id="adddo" style="flex:0 0 auto">${I.plus}Add</button>
@@ -435,7 +411,7 @@ async function pageCalendar() {
     </div>
     <div class="legend" style="margin-top:22px"><span><i></i>Free</span><span><i class="star"></i>Starred</span><span><i class="off"></i>Off</span><span><i class="lg-trip"></i>Trip on the calendar</span></div>
     <div class="months">${Object.values(months).map((sats) => `
-      <section class="card month"><h3>${MONTH[sats[0].getMonth()]} <span class="faint">${sats[0].getFullYear()}</span></h3>
+      <section class="card month"><h3>${MONTH[sats[0].getMonth()]} <span class="faint" style="font-weight:400">${sats[0].getFullYear()}</span></h3>
       ${sats.map((sat) => {
         const k = iso(sat), stt = av.weekends[k] || "", trip = tripOn(sat);
         const mon = iso(addDays(sat, 2)), fri = iso(addDays(sat, -1));
@@ -467,10 +443,10 @@ async function pageCalendar() {
 function pageSettings() {
   const st = S.me.settings, q = S.me.quota, p = st.prefs, nt = st.ntfy;
   $("#page").innerHTML = `
-    <div class="page-head"><div><h1>Settings</h1><p>Signed in as <b>${esc(S.me.username)}</b>.</p></div></div>
+    <div class="page-head"><div><h1>Settings</h1><p>${S.me.local ? "Running on this computer." : `Signed in as <b>${esc(S.me.username)}</b>.`}</p></div></div>
     <div class="settings">
-      <nav class="toc">${[["s-hub", "Home airports"], ["s-key", "SerpApi key"], ["s-alerts", "Phone alerts"], ["s-prefs", "Fare preferences"], ["s-budget", "Search budget"], ["s-acct", "Account"]].map(([id, n]) => `<a href="#/settings/${id}">${n}</a>`).join("")}</nav>
-      <div class="stack" style="gap:18px">
+      <nav class="toc">${[["s-hub", "Home airports"], ["s-key", "SerpApi key"], ["s-alerts", "Phone alerts"], ["s-prefs", "Fare preferences"], ["s-budget", "Search budget"], S.me.local ? ["s-app", "App"] : ["s-acct", "Account"]].map(([id, n]) => `<a href="#/settings/${id}">${n}</a>`).join("")}</nav>
+      <div class="stack" style="gap:12px">
         <section class="card panel" id="s-hub"><h2>Home airports</h2><p class="lead">Your hub. Every search flies out of these. List a few nearby airports to catch more fares; if Google returns nothing for the whole group, the sniper retries from the first one.</p>
           <div class="row"><label class="field" style="flex:2 1 260px"><span>Hub airports</span><input class="input code" id="hub" value="${esc(st.hub)}" placeholder="LAX,BUR,LGB,SNA"></label>
           <label class="field" style="flex:0 1 120px"><span>Currency</span><input class="input code" id="cur" value="${esc(st.currency)}" maxlength="3"></label></div>
@@ -507,8 +483,12 @@ function pageSettings() {
           <label class="field"><span>Max per day</span><input class="input" type="number" min="1" max="50" id="cap" value="${st.budget.cap}"></label></div>
           <div style="margin-top:14px"><button class="btn primary" id="savebud" data-busy="Saving">Save</button></div></section>
 
-        <section class="card panel" id="s-acct"><h2>Account</h2><p class="lead">Daily checks run after ${S.me.run_hour}:00 server time.</p>
-          <div class="btns"><button class="btn" id="logout">Sign out</button><button class="btn ghost danger" id="delacct">Delete account</button></div></section>
+        ${S.me.local ? `<section class="card panel" id="s-app"><h2>App</h2><p class="lead">The sniper runs in the background on this computer, even with this tab closed. Daily checks happen after ${S.me.run_hour}:00 while your computer is awake; if it was asleep, they catch up when it wakes.</p>
+          <div class="field"><span>Start when I log in</span><div class="seg" id="autostart"><button type="button" data-v="1">On</button><button type="button" data-v="0">Off</button></div><small id="autonote">Recommended, so checks keep happening after a restart.</small></div>
+          <div class="kv" style="margin-top:14px"><span>Version <b id="appver">…</b></span><span>Data <b class="mono" id="appdata" style="word-break:break-all">…</b></span></div>
+          <div class="btns" style="margin-top:14px"><button class="btn" id="quitapp">Quit sniper</button><button class="btn ghost danger" id="delacct">Erase all my data</button></div></section>`
+        : `<section class="card panel" id="s-acct"><h2>Account</h2><p class="lead">Daily checks run after ${S.me.run_hour}:00 server time.</p>
+          <div class="btns"><button class="btn" id="logout">Sign out</button><button class="btn ghost danger" id="delacct">Delete account</button></div></section>`}
       </div>
     </div>`;
   const save = (btn, body, msg = "Saved") => busy(btn, async () => { S.me = await api("/api/settings", { method: "PUT", body }); toast(msg); refreshPill(); });
@@ -530,12 +510,35 @@ function pageSettings() {
   $$("#stops button").forEach((b) => (b.onclick = () => { stops = +b.dataset.v; $$("#stops button").forEach((x) => x.classList.toggle("on", x === b)); }));
   $("#saveprefs").onclick = (e) => save(e.currentTarget, { prefs: { max_stops: stops, max_layover_hours: +$("#lay").value, prefer_airline: $("#pa").value, prefer_within: +$("#pw").value, prefer_within_pct: +$("#pp").value } });
   $("#savebud").onclick = (e) => save(e.currentTarget, { budget: { reserve: +$("#res").value, cap: +$("#cap").value } });
-  $("#logout").onclick = async () => { await api("/api/logout", { method: "POST" }); S.me = null; location.hash = ""; renderAuth(); };
+  if (S.me.local) appSection();
+  if ($("#logout")) $("#logout").onclick = async () => { await api("/api/logout", { method: "POST" }); S.me = null; location.hash = ""; renderAuth(); };
   $("#delacct").onclick = async () => {
-    if (!confirm("Delete your account, trips, price history and stored key? This can't be undone.")) return;
-    await api("/api/account", { method: "DELETE" }); S.me = null; location.hash = ""; renderAuth("up");
+    if (!confirm(S.me.local ? "Erase your trips, calendar, price history, settings and stored key? This can't be undone." : "Delete your account, trips, price history and stored key? This can't be undone.")) return;
+    await api("/api/account", { method: "DELETE" });
+    if (S.me.local) { location.hash = "#/settings"; return boot(); }
+    S.me = null; location.hash = ""; renderAuth("up");
   };
   const h = location.hash.split("/")[2]; if (h) { const el = document.getElementById(h); if (el) el.scrollIntoView(); }
+}
+
+async function appSection() {
+  const seg = $("#autostart"), note = $("#autonote");
+  const show = (a) => {
+    $("#appver").textContent = a.version; $("#appdata").textContent = a.data;
+    seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", (b.dataset.v === "1") === a.autostart));
+    if (!a.autostart_supported) { seg.querySelectorAll("button").forEach((b) => (b.disabled = true)); note.textContent = "Only available in the downloaded app."; }
+  };
+  try { show(await api("/api/app")); } catch (e) { return; }
+  seg.onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b || b.disabled) return;
+    try { show(await api("/api/app/autostart", { method: "PUT", body: { on: b.dataset.v === "1" } })); toast(b.dataset.v === "1" ? "Starts at login" : "Won't start at login"); }
+    catch (err) { toast(err.message, true); }
+  };
+  $("#quitapp").onclick = async () => {
+    if (!confirm("Quit the sniper? Daily checks stop until you open the app again.")) return;
+    try { await api("/api/app/quit", { method: "POST" }); } catch (err) { return toast(err.message, true); }
+    document.body.innerHTML = `<div class="auth"><div class="auth-box">${BRAND}<h1>Sniper stopped</h1><p class="muted">Open Sidequest Sniper again to restart it. You can close this tab.</p></div></div>`;
+  };
 }
 
 /* ---------- boot ---------- */

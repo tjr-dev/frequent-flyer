@@ -1,5 +1,7 @@
 # Hosting a sniper for your friends
 
+Most people should just [download the app](../README.md#get-started) and run it on their own computer. Host a server only if you want one shared, always-on sniper for a group.
+
 One small always-on process serves the web app and runs everyone's daily checks. It needs about 100 MB of RAM and a few MB of disk.
 
 ## Where to run it
@@ -28,7 +30,7 @@ docker compose up -d
 docker compose logs -f      # "Sidequest Sniper on http://0.0.0.0:8000"
 ```
 
-Visit `http://<server>:8000`, create your own account, and send friends the address and invite code. Point them at the [README](../README.md#joining-a-friends-sniper) for the rest.
+Visit `http://<server>:8000`, create your own account, and send friends the address and invite code. Point them at the [setup steps](../README.md#2-set-it-up) for the rest.
 
 Update later with `git pull && docker compose up -d --build`.
 

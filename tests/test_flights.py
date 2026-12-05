@@ -58,3 +58,14 @@ class Search(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HttpErrors(unittest.TestCase):
+    def test_bad_key_message_comes_through(self):
+        import io
+        import urllib.error
+        err = urllib.error.HTTPError("https://serpapi.com/account.json", 401, "Unauthorized", {},
+                                     io.BytesIO(b'{"error": "Invalid API key."}'))
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            with self.assertRaisesRegex(ValueError, "Invalid API key"):
+                F.account("x" * 64)

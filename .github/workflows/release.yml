@@ -1,0 +1,84 @@
+name: release
+# Push a tag like v0.2.0 to build the desktop apps and attach them to a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            asset: Sidequest-Sniper-mac-apple-silicon.zip
+          - os: macos-15-intel
+            asset: Sidequest-Sniper-mac-intel.zip
+          - os: windows-latest
+            asset: Sidequest-Sniper-windows.exe
+          - os: ubuntu-latest
+            asset: Sidequest-Sniper-linux.tar.gz
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt pyinstaller
+      - run: pyinstaller packaging/sniper.spec --noconfirm
+
+      - name: Smoke test
+        env:
+          SNIPER_DATA: ${{ runner.temp }}/sniper-data
+          PORT: "8790"
+        run: |
+          case "$RUNNER_OS" in
+            macOS)   BIN="dist/Sidequest Sniper.app/Contents/MacOS/Sidequest Sniper" ;;
+            Windows) BIN="dist/Sidequest Sniper.exe" ;;
+            *)       BIN="dist/sidequest-sniper" ;;
+          esac
+          "$BIN" --background &
+          for i in $(seq 1 60); do curl -fsS 127.0.0.1:8790/api/config && break; sleep 1; done
+          curl -fsS 127.0.0.1:8790/api/config | grep -q '"local":true'
+          curl -fsS 127.0.0.1:8790/ | grep -q "Sidequest Sniper"
+          curl -fsS 127.0.0.1:8790/api/me | grep -q '"username":"me"'
+          curl -fsS -X POST -H "X-Sniper: 1" 127.0.0.1:8790/api/app/quit
+          sleep 3
+          ! curl -fsS 127.0.0.1:8790/api/config
+
+      - name: Package
+        run: |
+          mkdir -p out
+          case "$RUNNER_OS" in
+            macOS)   ditto -c -k --keepParent "dist/Sidequest Sniper.app" "out/${{ matrix.asset }}" ;;
+            Windows) cp "dist/Sidequest Sniper.exe" "out/${{ matrix.asset }}" ;;
+            *)       tar -C dist -czf "out/${{ matrix.asset }}" sidequest-sniper ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: out/${{ matrix.asset }}
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Sidequest Sniper $TAG" --notes-file packaging/RELEASE_NOTES.md
+          gh release upload "$TAG" out/* --clobber

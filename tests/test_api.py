@@ -122,3 +122,52 @@ class Api(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_desktop_endpoints_hidden_on_server(self):
+        self.assertEqual(self.c.get("/api/app").status_code, 404)
+        self.assertFalse(self.c.get("/api/config").json()["local"])
+
+
+class Desktop(unittest.TestCase):
+    """Desktop mode: one person, no sign-in, only answers on 127.0.0.1/localhost."""
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.p = [mock.patch.object(config, "DATA", Path(self.tmp.name)), mock.patch.object(config, "DB_PATH", Path(self.tmp.name) / "t.db"),
+                  mock.patch.object(config, "LOCAL", True)]
+        for p in self.p:
+            p.start()
+        security._fernet.cache_clear()
+        db.init()
+        from sniper.app import app
+        self.c = TestClient(app, base_url="http://127.0.0.1:8723")
+
+    def tearDown(self):
+        for p in self.p:
+            p.stop()
+        security._fernet.cache_clear()
+        self.tmp.cleanup()
+
+    def test_no_sign_in_needed(self):
+        self.assertTrue(self.c.get("/api/config").json()["local"])
+        me = self.c.get("/api/me").json()
+        self.assertTrue(me["local"])
+        self.assertTrue(me["settings"]["ntfy"]["topic"].startswith("sniper-"))
+        r = self.c.post("/api/trips", headers=H, json={"name": "Oahu", "to": "HNL", "kind": "dates", "out": "2027-03-05", "back": "2027-03-08"})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(len(self.c.get("/api/trips").json()), 1)
+        self.assertEqual(self.c.get("/api/me").json()["username"], "me")   # still the same single user
+
+    def test_other_hosts_refused(self):
+        self.assertEqual(TestClient(self.c.app, base_url="http://evil.example:8723").get("/api/me").status_code, 403)
+        self.assertEqual(TestClient(self.c.app, base_url="http://localhost:8723").get("/api/me").status_code, 200)
+
+    def test_app_endpoints(self):
+        a = self.c.get("/api/app").json()
+        self.assertFalse(a["autostart_supported"])    # running from source, not the packaged app
+        self.assertEqual(self.c.put("/api/app/autostart", headers=H, json={"on": True}).status_code, 400)
+        self.assertEqual(self.c.post("/api/app/quit", headers=H).status_code, 400)   # no launcher in tests
+
+    def test_erase_starts_fresh(self):
+        t1 = self.c.get("/api/me").json()["settings"]["ntfy"]["topic"]
+        self.assertEqual(self.c.delete("/api/account", headers=H).status_code, 200)
+        self.assertNotEqual(self.c.get("/api/me").json()["settings"]["ntfy"]["topic"], t1)
