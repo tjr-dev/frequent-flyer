@@ -18,6 +18,8 @@ jobs:
             asset: Sidequest-Sniper-mac-apple-silicon.zip
           - os: macos-15-intel
             asset: Sidequest-Sniper-mac-intel.zip
+            # cryptography 49+ ships no Intel Mac wheels; a source build links the wrong OpenSSL
+            pin: "cryptography<49"
           - os: windows-latest
             asset: Sidequest-Sniper-windows.exe
           - os: ubuntu-latest
@@ -34,7 +36,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -r requirements.txt pyinstaller
+      - run: pip install --only-binary cryptography -r requirements.txt pyinstaller ${{ matrix.pin }}
       - run: pyinstaller packaging/sniper.spec --noconfirm
 
       - name: Smoke test
