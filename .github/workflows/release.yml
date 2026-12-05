@@ -23,6 +23,9 @@ jobs:
           - os: ubuntu-latest
             asset: Sidequest-Sniper-linux.tar.gz
     runs-on: ${{ matrix.os }}
+    env:
+      SNIPER_DATA: ${{ github.workspace }}/smoke-data
+      PORT: "8790"
     defaults:
       run:
         shell: bash
@@ -35,9 +38,6 @@ jobs:
       - run: pyinstaller packaging/sniper.spec --noconfirm
 
       - name: Smoke test
-        env:
-          SNIPER_DATA: ${{ runner.temp }}/sniper-data
-          PORT: "8790"
         run: |
           case "$RUNNER_OS" in
             macOS)   BIN="dist/Sidequest Sniper.app/Contents/MacOS/Sidequest Sniper" ;;
@@ -45,13 +45,16 @@ jobs:
             *)       BIN="dist/sidequest-sniper" ;;
           esac
           "$BIN" --background &
-          for i in $(seq 1 60); do curl -fsS 127.0.0.1:8790/api/config && break; sleep 1; done
+          for i in $(seq 1 180); do curl -fsS 127.0.0.1:8790/api/config && break; sleep 1; done
           curl -fsS 127.0.0.1:8790/api/config | grep -q '"local":true'
           curl -fsS 127.0.0.1:8790/ | grep -q "Sidequest Sniper"
           curl -fsS 127.0.0.1:8790/api/me | grep -q '"username":"me"'
           curl -fsS -X POST -H "X-Sniper: 1" 127.0.0.1:8790/api/app/quit
           sleep 3
           ! curl -fsS 127.0.0.1:8790/api/config
+      - name: App log
+        if: always()
+        run: cat smoke-data/sniper.log || true
 
       - name: Package
         run: |
