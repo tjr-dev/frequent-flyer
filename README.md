@@ -20,7 +20,7 @@ You need about ten minutes and three things: the app, a free SerpApi key, and th
 
 ### 1. Download the app
 
-Grab the file for your computer from **[the latest release](https://github.com/tjr-dev/frequent-flyer/releases/latest)**:
+Files for every computer are on **[the latest release](https://github.com/tjr-dev/frequent-flyer/releases/latest)**:
 
 | Computer | File |
 |---|---|
@@ -29,7 +29,24 @@ Grab the file for your computer from **[the latest release](https://github.com/t
 | Windows 10/11 | `Frequent-Flyer-windows.exe` |
 | Linux (x86-64) | `Frequent-Flyer-linux.tar.gz` |
 
-- **Mac:** unzip it, drag **Frequent Flyer** into Applications, and open it. The first time, macOS says it can't verify the app (it isn't from the App Store). Click **Done**, then open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and confirm. You only do this once.
+#### Mac
+
+The easiest way is one line in **Terminal** (it picks the right version for your Mac, installs it in Applications, and opens it):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/tjr-dev/frequent-flyer/main/install.sh | bash
+```
+
+Run it again any time to update. Your trips and settings are kept.
+
+Prefer to download the zip yourself? Unzip it and drag **Frequent Flyer** into Applications. Because the app isn't notarized by Apple yet, the first time you open it macOS says *"Apple cannot check it for malicious software"*. To open it anyway:
+- **macOS 14 Sonoma or earlier:** Control-click (or right-click) the app → **Open** → **Open**.
+- **macOS 15 Sequoia or later:** click **Done**, open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and confirm.
+
+You only do this once.
+
+#### Windows and Linux
+
 - **Windows:** run the `.exe`. If SmartScreen says "Windows protected your PC", click **More info → Run anyway**. You only do this once.
 - **Linux:** `tar xzf Frequent-Flyer-linux.tar.gz && ./frequent-flyer` (opens in your browser).
 
@@ -132,7 +149,7 @@ The tests never touch the network. The code is laid out like this:
 - `flyer/desktop.py`: the desktop app (window, background engine, start at login)
 - `flyer/static/`: the GUI (plain JS, no build step). `airports.json` comes from [OurAirports](https://ourairports.com/data/) (public domain): airports with scheduled passenger service.
 
-**Building the app:** `pip install pyinstaller && pyinstaller packaging/flyer.spec` builds it for the computer you're on. To release, push a tag like `v0.3.0`. GitHub Actions builds all four downloads, smoke-tests each one, and attaches them to a release.
+**Building the app:** `pip install pyinstaller && pyinstaller packaging/flyer.spec` builds it for the computer you're on. `python packaging/make_icons.py` rebuilds the app icons from `flyer/static/icon.svg` (macOS). Mac signing and notarization: [docs/macos-signing.md](docs/macos-signing.md). To release, push a tag like `v0.3.0`. GitHub Actions builds all four downloads, smoke-tests each one, and attaches them to a release.
 
 Not affiliated with Google, SerpApi or ntfy. Fares change constantly, so always confirm on the airline's site before you book.
 

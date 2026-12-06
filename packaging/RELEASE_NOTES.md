@@ -7,7 +7,13 @@ Download the file for your computer below, then follow the steps for it. The [RE
 | Windows 10/11 | `Frequent-Flyer-windows.exe` |
 | Linux (x86-64) | `Frequent-Flyer-linux.tar.gz` |
 
-**Mac:** unzip, drag **Frequent Flyer** into Applications and open it. The first time, macOS says it can't check the app for malware, because it isn't from the App Store. Click **Done**, then go to **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and confirm. This happens only once.
+**Mac:** the easiest way is one line in Terminal. It installs the right version in Applications and opens it:
+
+```
+curl -fsSL https://raw.githubusercontent.com/tjr-dev/frequent-flyer/main/install.sh | bash
+```
+
+Or unzip the download and drag **Frequent Flyer** into Applications. The app isn't notarized by Apple yet, so the first time macOS says it "cannot check it for malicious software". On macOS 14 or earlier, Control-click the app → **Open** → **Open**. On macOS 15 or later, click **Done**, then **System Settings → Privacy & Security → Open Anyway**. This happens only once.
 
 **Windows:** run the `.exe`. If SmartScreen says "Windows protected your PC", click **More info → Run anyway**. This happens only once.
 
