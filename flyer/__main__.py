@@ -1,6 +1,6 @@
-"""python -m sniper          start the multi-user web app + daily scheduler
-python -m sniper app      desktop mode: just you, no sign-in, opens your browser
-python -m sniper run-now  run today's check for every user once, then exit (for cron / CI)"""
+"""python -m flyer          start the multi-user web app + daily scheduler
+python -m flyer app      desktop mode: just you, no sign-in, opens your browser
+python -m flyer run-now  run today's check for every user once, then exit (for cron / CI)"""
 from __future__ import annotations
 
 import sys
@@ -11,7 +11,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["app"]:
         import os
-        os.environ["SNIPER_LOCAL"] = "1"
+        os.environ["FLYER_LOCAL"] = "1"
         from . import desktop
         return desktop.main(argv[1:])
     from . import config, db, runner
@@ -27,7 +27,7 @@ def main(argv=None):
     stop = threading.Event()
     if config.SCHEDULER:
         threading.Thread(target=runner.scheduler, args=(stop,), daemon=True, name="scheduler").start()
-    print(f"Sidequest Sniper on http://{config.HOST}:{config.PORT}  (daily checks after {config.RUN_HOUR}:00 server time)")
+    print(f"Frequent Flyer on http://{config.HOST}:{config.PORT}  (daily checks after {config.RUN_HOUR}:00 server time)")
     try:
         uvicorn.run(app, host=config.HOST, port=config.PORT, log_level="warning", proxy_headers=True, forwarded_allow_ips="*")
     finally:

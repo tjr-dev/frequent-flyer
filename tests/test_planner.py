@@ -1,7 +1,7 @@
 import datetime as dt
 import unittest
 
-from sniper import planner as P
+from flyer import planner as P
 
 TODAY = dt.date(2026, 12, 5)  # a Saturday
 AV = {"from": "2027-01-10", "to": "2027-03-10", "leave_day": "thu", "back_day": "sun", "weekends": {}, "days_off": []}

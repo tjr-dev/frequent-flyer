@@ -16,13 +16,13 @@ from pydantic import BaseModel, Field
 from . import __version__, config, db, flights, notify, planner, runner, security
 
 STATIC = Path(__file__).resolve().parent / "static"
-COOKIE = "sniper_session"
+COOKIE = "flyer_session"
 SESSION_DAYS = 60
 IATA = re.compile(r"^[A-Z]{3}(,[A-Z]{3}){0,6}$")
 USERNAME = re.compile(r"^[a-zA-Z0-9_.-]{3,32}$")
 TOPIC = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
-app = FastAPI(title="Sidequest Sniper", docs_url=None, redoc_url=None)
+app = FastAPI(title="Frequent Flyer", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
 
 
@@ -32,8 +32,8 @@ async def csrf_and_headers(request: Request, call_next):
     if config.LOCAL and request.headers.get("host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
         return JSONResponse({"detail": "Wrong host"}, status_code=403)
     # Mutating API calls must carry a custom header, which a cross-site form or image can't send.
-    if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD") and request.headers.get("x-sniper") != "1":
-        return JSONResponse({"detail": "Missing X-Sniper header"}, status_code=403)
+    if request.url.path.startswith("/api/") and request.method not in ("GET", "HEAD") and request.headers.get("x-flyer") != "1":
+        return JSONResponse({"detail": "Missing X-Flyer header"}, status_code=403)
     resp = await call_next(request)
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "same-origin"
@@ -64,7 +64,7 @@ def local_user() -> dict:
     with db.conn() as c:
         row = c.execute("SELECT * FROM users ORDER BY id LIMIT 1").fetchone()
         if not row:
-            st = {"ntfy": {"server": "https://ntfy.sh", "topic": "sniper-" + secrets.token_hex(6)}}
+            st = {"ntfy": {"server": "https://ntfy.sh", "topic": "flyer-" + secrets.token_hex(6)}}
             c.execute("INSERT INTO users (username, pw, created, settings) VALUES (?,?,?,?)",
                       ("me", security.hash_password(secrets.token_urlsafe(24)), dt.datetime.now().isoformat(), db.dumps(st)))
             row = c.execute("SELECT * FROM users ORDER BY id LIMIT 1").fetchone()
@@ -123,12 +123,12 @@ def public_config():
 @app.post("/api/signup")
 def signup(body: Creds, resp: Response):
     if config.INVITE_CODE and not secrets.compare_digest((body.invite or "").strip(), config.INVITE_CODE):
-        raise HTTPException(403, "That invite code isn't right. Ask whoever runs this sniper for it.")
+        raise HTTPException(403, "That invite code isn't right. Ask whoever runs this Frequent Flyer server.")
     if not USERNAME.match(body.username):
         raise HTTPException(422, "Username: 3–32 letters, numbers, dots, dashes or underscores.")
     if len(body.password) < 8:
         raise HTTPException(422, "Password: at least 8 characters.")
-    st = {"ntfy": {"server": "https://ntfy.sh", "topic": "sniper-" + secrets.token_hex(6)}}
+    st = {"ntfy": {"server": "https://ntfy.sh", "topic": "flyer-" + secrets.token_hex(6)}}
     try:
         with db.conn() as c:
             cur = c.execute("INSERT INTO users (username, pw, created, settings) VALUES (?,?,?,?)",
@@ -166,8 +166,13 @@ def me(u=Depends(current_user)):
 
 
 # ---------- settings ----------
+THEMES = ("midnight", "black", "light", "system")
+
+
 class SettingsIn(BaseModel):
     hub: Optional[str] = None
+    hub_name: Optional[str] = Field(default=None, max_length=80)
+    theme: Optional[str] = None
     currency: Optional[str] = None
     ntfy: Optional[dict] = None
     prefs: Optional[dict] = None
@@ -179,7 +184,13 @@ class SettingsIn(BaseModel):
 def save_settings(body: SettingsIn, u=Depends(current_user)):
     st = runner.settings_of(u)
     if body.hub is not None:
-        st["hub"] = airports(body.hub, "Hub")
+        st["hub"] = airports(body.hub, "Home airports")
+    if body.hub_name is not None:
+        st["hub_name"] = body.hub_name.strip()
+    if body.theme is not None:
+        if body.theme not in THEMES:
+            raise HTTPException(422, "Theme: " + ", ".join(THEMES))
+        st["theme"] = body.theme
     if body.currency is not None:
         cur = body.currency.strip().upper()
         if not re.match(r"^[A-Z]{3}$", cur):
@@ -279,7 +290,7 @@ def test_alert(u=Depends(current_user)):
     if not st["ntfy"].get("topic"):
         raise HTTPException(400, "Set a topic first")
     try:
-        notify.send(st["ntfy"]["server"], st["ntfy"]["topic"], "Sidequest Sniper",
+        notify.send(st["ntfy"]["server"], st["ntfy"]["topic"], "Frequent Flyer",
                     "Alerts are working. You'll hear from me when a fare is worth grabbing.")
     except Exception as e:
         raise HTTPException(502, f"Couldn't send: {e}")

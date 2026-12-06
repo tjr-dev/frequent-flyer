@@ -1,8 +1,8 @@
 # Phone alerts with ntfy
 
-Deal alerts arrive as push notifications through **[ntfy](https://ntfy.sh)**, a free, open-source notification service. There's no account: you subscribe to a *topic* (a name), and the sniper posts to it.
+Deal alerts arrive as push notifications through **[ntfy](https://ntfy.sh)**, a free, open-source notification service. There's no account: you subscribe to a *topic* (a name), and Frequent Flyer posts to it.
 
-Your sniper already has a random topic, like `sniper-3f9a1c0b2d4e`. Find it in **Settings → Phone alerts**.
+Frequent Flyer makes you a random topic, like `flyer-3f9a1c0b2d4e`. Find it in **Settings → Phone alerts**.
 
 ## iPhone
 
@@ -19,7 +19,7 @@ Your sniper already has a random topic, like `sniper-3f9a1c0b2d4e`. Find it in *
 
 ## Test it
 
-In the sniper, go to **Settings → Phone alerts → Send test**. Your phone should buzz within a few seconds with "Alerts are working". The setup checklist on your board ticks off once a test has been sent.
+In Frequent Flyer, go to **Settings → Phone alerts → Send test**. Your phone should buzz within a few seconds with "Alerts are working". The setup checklist on your board ticks off once a test has been sent.
 
 ## What an alert looks like
 
@@ -42,7 +42,7 @@ Open [ntfy.sh/app](https://ntfy.sh/app) in a browser and subscribe to the same t
 ## Keep your topic private
 
 Anyone who knows your topic can read your alerts. Topics on ntfy.sh are public names, with no password. Keep it random:
-- in **Settings → Phone alerts**, hit **New** to make a fresh topic, then **Save**;
+- in **Settings → Phone alerts → More options**, hit **Make a new topic**, then **Save**;
 - then subscribe to the new one in the app (and remove the old one).
 
 ## Self-hosted ntfy (optional)

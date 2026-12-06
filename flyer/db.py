@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS runs (
 
 
 def init() -> None:
+    config.migrate_legacy()
     config.DATA.mkdir(parents=True, exist_ok=True)
     with conn() as c:
         c.executescript(SCHEMA)

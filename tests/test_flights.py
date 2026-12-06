@@ -2,7 +2,7 @@ import datetime as dt
 import unittest
 from unittest import mock
 
-from sniper import flights as F
+from flyer import flights as F
 
 A, B = dt.date(2027, 2, 3), dt.date(2027, 2, 7)
 

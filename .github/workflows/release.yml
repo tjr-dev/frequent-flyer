@@ -15,18 +15,18 @@ jobs:
       matrix:
         include:
           - os: macos-latest
-            asset: Sidequest-Sniper-mac-apple-silicon.zip
+            asset: Frequent-Flyer-mac-apple-silicon.zip
           - os: macos-15-intel
-            asset: Sidequest-Sniper-mac-intel.zip
+            asset: Frequent-Flyer-mac-intel.zip
             # cryptography 49+ ships no Intel Mac wheels; a source build links the wrong OpenSSL
             pin: cryptography==48.0.1
           - os: windows-latest
-            asset: Sidequest-Sniper-windows.exe
+            asset: Frequent-Flyer-windows.exe
           - os: ubuntu-latest
-            asset: Sidequest-Sniper-linux.tar.gz
+            asset: Frequent-Flyer-linux.tar.gz
     runs-on: ${{ matrix.os }}
     env:
-      SNIPER_DATA: ${{ github.workspace }}/smoke-data
+      FLYER_DATA: ${{ github.workspace }}/smoke-data
       PORT: "8790"
     defaults:
       run:
@@ -37,34 +37,34 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install --only-binary cryptography -r requirements.txt pyinstaller ${{ matrix.pin }}
-      - run: pyinstaller packaging/sniper.spec --noconfirm
+      - run: pyinstaller packaging/flyer.spec --noconfirm
 
       - name: Smoke test
         run: |
           case "$RUNNER_OS" in
-            macOS)   BIN="dist/Sidequest Sniper.app/Contents/MacOS/Sidequest Sniper" ;;
-            Windows) BIN="dist/Sidequest Sniper.exe" ;;
-            *)       BIN="dist/sidequest-sniper" ;;
+            macOS)   BIN="dist/Frequent Flyer.app/Contents/MacOS/Frequent Flyer" ;;
+            Windows) BIN="dist/Frequent Flyer.exe" ;;
+            *)       BIN="dist/frequent-flyer" ;;
           esac
           "$BIN" --background &
           for i in $(seq 1 180); do curl -fsS 127.0.0.1:8790/api/config && break; sleep 1; done
           curl -fsS 127.0.0.1:8790/api/config | grep -q '"local":true'
-          curl -fsS 127.0.0.1:8790/ | grep -q "Sidequest Sniper"
+          curl -fsS 127.0.0.1:8790/ | grep -q "Frequent Flyer"
           curl -fsS 127.0.0.1:8790/api/me | grep -q '"username":"me"'
-          curl -fsS -X POST -H "X-Sniper: 1" 127.0.0.1:8790/api/app/quit
+          curl -fsS -X POST -H "X-Flyer: 1" 127.0.0.1:8790/api/app/quit
           sleep 3
           ! curl -fsS 127.0.0.1:8790/api/config
       - name: App log
         if: always()
-        run: cat smoke-data/sniper.log || true
+        run: cat smoke-data/flyer.log || true
 
       - name: Package
         run: |
           mkdir -p out
           case "$RUNNER_OS" in
-            macOS)   ditto -c -k --keepParent "dist/Sidequest Sniper.app" "out/${{ matrix.asset }}" ;;
-            Windows) cp "dist/Sidequest Sniper.exe" "out/${{ matrix.asset }}" ;;
-            *)       tar -C dist -czf "out/${{ matrix.asset }}" sidequest-sniper ;;
+            macOS)   ditto -c -k --keepParent "dist/Frequent Flyer.app" "out/${{ matrix.asset }}" ;;
+            Windows) cp "dist/Frequent Flyer.exe" "out/${{ matrix.asset }}" ;;
+            *)       tar -C dist -czf "out/${{ matrix.asset }}" frequent-flyer ;;
           esac
       - uses: actions/upload-artifact@v4
         with:
@@ -85,5 +85,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Sidequest Sniper $TAG" --notes-file packaging/RELEASE_NOTES.md
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Frequent Flyer $TAG" --notes-file packaging/RELEASE_NOTES.md
           gh release upload "$TAG" out/* --clobber

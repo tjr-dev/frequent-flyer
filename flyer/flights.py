@@ -9,7 +9,7 @@ import urllib.parse
 import urllib.request
 
 SERP = "https://serpapi.com"
-UA = {"User-Agent": "sidequest-sniper"}
+UA = {"User-Agent": "frequent-flyer"}
 
 try:  # python.org builds on macOS ship without CA certificates
     import certifi

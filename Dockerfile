@@ -3,10 +3,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends tzdata && rm -r
 WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
-COPY sniper ./sniper
-RUN useradd --create-home sniper && mkdir -p /data && chown sniper /data
-USER sniper
-ENV SNIPER_DATA=/data SNIPER_HOST=0.0.0.0 PORT=8000 PYTHONUNBUFFERED=1
+COPY flyer ./flyer
+RUN useradd --create-home flyer && mkdir -p /data && chown flyer /data
+USER flyer
+ENV FLYER_DATA=/data FLYER_HOST=0.0.0.0 PORT=8000 PYTHONUNBUFFERED=1
 VOLUME /data
 EXPOSE 8000
-CMD ["python", "-m", "sniper"]
+CMD ["python", "-m", "flyer"]

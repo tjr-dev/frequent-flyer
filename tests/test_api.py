@@ -7,9 +7,9 @@ from unittest import mock
 
 from fastapi.testclient import TestClient
 
-from sniper import config, db, flights, runner, security
+from flyer import config, db, flights, runner, security
 
-H = {"X-Sniper": "1"}
+H = {"X-Flyer": "1"}
 KEY = "a" * 64
 
 
@@ -28,7 +28,7 @@ class Api(unittest.TestCase):
             p.start()
         security._fernet.cache_clear()
         db.init()
-        from sniper.app import app
+        from flyer.app import app
         self.c = TestClient(app)
 
     def tearDown(self):
@@ -47,7 +47,7 @@ class Api(unittest.TestCase):
         self.signup()
         me = self.c.get("/api/me").json()
         self.assertEqual(me["username"], "maya")
-        self.assertTrue(me["settings"]["ntfy"]["topic"].startswith("sniper-"))
+        self.assertTrue(me["settings"]["ntfy"]["topic"].startswith("flyer-"))
         self.c.post("/api/logout", headers=H)
         self.assertEqual(self.c.get("/api/me").status_code, 401)
         self.assertEqual(self.c.post("/api/login", json={"username": "MAYA", "password": "hunter22!"}, headers=H).status_code, 200)
@@ -89,7 +89,7 @@ class Api(unittest.TestCase):
             self.c.put("/api/key", json={"key": KEY}, headers=H)
             sent = []
             with mock.patch.object(flights, "search", side_effect=lambda k, o, dest, a, b, *x: fake_result(280 if dest == "HNL" else 400)), \
-                 mock.patch("sniper.notify.send", side_effect=lambda *a, **k: sent.append(a)):
+                 mock.patch("flyer.notify.send", side_effect=lambda *a, **k: sent.append(a)):
                 uid = 1
                 s = runner.run_user(uid, "daily")
                 self.assertEqual(s["budget"], 10)                         # ceil((200-15)/20)
@@ -138,7 +138,7 @@ class Desktop(unittest.TestCase):
             p.start()
         security._fernet.cache_clear()
         db.init()
-        from sniper.app import app
+        from flyer.app import app
         self.c = TestClient(app, base_url="http://127.0.0.1:8723")
 
     def tearDown(self):
@@ -151,7 +151,7 @@ class Desktop(unittest.TestCase):
         self.assertTrue(self.c.get("/api/config").json()["local"])
         me = self.c.get("/api/me").json()
         self.assertTrue(me["local"])
-        self.assertTrue(me["settings"]["ntfy"]["topic"].startswith("sniper-"))
+        self.assertTrue(me["settings"]["ntfy"]["topic"].startswith("flyer-"))
         r = self.c.post("/api/trips", headers=H, json={"name": "Oahu", "to": "HNL", "kind": "dates", "out": "2027-03-05", "back": "2027-03-08"})
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(len(self.c.get("/api/trips").json()), 1)
@@ -171,3 +171,25 @@ class Desktop(unittest.TestCase):
         t1 = self.c.get("/api/me").json()["settings"]["ntfy"]["topic"]
         self.assertEqual(self.c.delete("/api/account", headers=H).status_code, 200)
         self.assertNotEqual(self.c.get("/api/me").json()["settings"]["ntfy"]["topic"], t1)
+
+
+class NewSettings(Desktop):
+    def test_hub_place_and_theme(self):
+        r = self.c.put("/api/settings", headers=H, json={"hub": "lax, bur", "hub_name": "Los Angeles, CA", "theme": "light"})
+        self.assertEqual(r.status_code, 200, r.text)
+        st = r.json()["settings"]
+        self.assertEqual((st["hub"], st["hub_name"], st["theme"]), ("LAX,BUR", "Los Angeles, CA", "light"))
+        self.assertEqual(self.c.put("/api/settings", headers=H, json={"theme": "neon"}).status_code, 422)
+
+    def test_default_theme_is_midnight(self):
+        self.assertEqual(self.c.get("/api/me").json()["settings"]["theme"], "midnight")
+
+
+class Migration(unittest.TestCase):
+    def test_old_database_name_is_carried_over(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "sniper.db").write_text("x")
+            with mock.patch.object(config, "DATA", Path(d)):
+                config.migrate_legacy()
+            self.assertTrue((Path(d) / "flyer.db").exists())
+            self.assertFalse((Path(d) / "sniper.db").exists())

@@ -2,3 +2,4 @@ fastapi>=0.110
 uvicorn>=0.29
 cryptography>=42
 certifi>=2024.2.2
+pywebview>=5; sys_platform != "linux"

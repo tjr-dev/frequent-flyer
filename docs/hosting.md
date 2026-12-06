@@ -1,4 +1,4 @@
-# Hosting a sniper for your friends
+# Hosting Frequent Flyer for a group
 
 Most people should just [download the app](../README.md#get-started) and run it on their own computer. Host a server only if you want one shared, always-on sniper for a group.
 
@@ -16,18 +16,18 @@ Free tiers that put the app to sleep when nobody visits won't work: the daily ch
 ## With Docker (recommended)
 
 ```bash
-git clone https://github.com/tjr-dev/sidequest-sniper.git
-cd sidequest-sniper
+git clone https://github.com/tjr-dev/frequent-flyer.git
+cd frequent-flyer
 cp .env.example .env
 ```
 
 Edit `.env`:
-- `SNIPER_INVITE_CODE`: something only your friends know. They need it to sign up.
-- `TZ`: your timezone, e.g. `America/Los_Angeles`. Daily checks start after `SNIPER_RUN_HOUR` (default 7) in that zone.
+- `FLYER_INVITE_CODE`: something only your friends know. They need it to sign up.
+- `TZ`: your timezone, e.g. `America/Los_Angeles`. Daily checks start after `FLYER_RUN_HOUR` (default 7) in that zone.
 
 ```bash
 docker compose up -d
-docker compose logs -f      # "Sidequest Sniper on http://0.0.0.0:8000"
+docker compose logs -f      # "Frequent Flyer on http://0.0.0.0:8000"
 ```
 
 Visit `http://<server>:8000`, create your own account, and send friends the address and invite code. Point them at the [setup steps](../README.md#2-set-it-up) for the rest.
@@ -39,25 +39,25 @@ Update later with `git pull && docker compose up -d --build`.
 Put it behind HTTPS before friends type passwords into it over the internet. With [Caddy](https://caddyserver.com), point a domain at the server, then use this `Caddyfile`:
 
 ```
-sniper.example.com {
+flyer.example.com {
     reverse_proxy localhost:8000
 }
 ```
 
-Then set `SNIPER_SECURE_COOKIES=1` in `.env` and run `docker compose up -d`. A tunnel such as Cloudflare Tunnel or Tailscale Funnel also works if you'd rather not open ports.
+Then set `FLYER_SECURE_COOKIES=1` in `.env` and run `docker compose up -d`. A tunnel such as Cloudflare Tunnel or Tailscale Funnel also works if you'd rather not open ports.
 
 Private alternative: run it on your Tailscale network only. Friends join your tailnet, and nothing is exposed publicly.
 
 ## Backups
 
-Everything lives in the `sniper-data` volume (`/data` in the container):
-- `sniper.db`: accounts, trips, prices.
-- `secret.key`: encrypts everyone's SerpApi keys (unless you set `SNIPER_SECRET`).
+Everything lives in the `flyer-data` volume (`/data` in the container):
+- `flyer.db`: accounts, trips, prices.
+- `secret.key`: encrypts everyone's SerpApi keys (unless you set `FLYER_SECRET`).
 
 Back up both. If you lose `secret.key`, everyone has to paste their SerpApi key again; nothing else is affected.
 
 ```bash
-docker compose cp sniper:/data ./backup-$(date +%F)
+docker compose cp flyer:/data ./backup-$(date +%F)
 ```
 
 ## Without Docker
@@ -65,10 +65,10 @@ docker compose cp sniper:/data ./backup-$(date +%F)
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt
-SNIPER_HOST=0.0.0.0 SNIPER_INVITE_CODE=... python -m sniper
+FLYER_HOST=0.0.0.0 FLYER_INVITE_CODE=... python -m flyer
 ```
 
-Keep it running with systemd, launchd, pm2 or similar. `python -m sniper run-now` runs today's checks for everyone once and exits. Use it with `SNIPER_SCHEDULER=0` if you'd rather trigger checks from cron.
+Keep it running with systemd, launchd, pm2 or similar. `python -m flyer run-now` runs today's checks for everyone once and exits. Use it with `FLYER_SCHEDULER=0` if you'd rather trigger checks from cron.
 
 ## What the host can see
 

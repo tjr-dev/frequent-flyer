@@ -17,11 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t sidequest-sniper .
+      - run: docker build -t frequent-flyer .
       - name: Smoke test
         run: |
-          docker run -d --name sniper -p 8000:8000 -e SNIPER_SCHEDULER=0 sidequest-sniper
+          docker run -d --name flyer -p 8000:8000 -e FLYER_SCHEDULER=0 frequent-flyer
           for i in $(seq 1 30); do curl -fsS localhost:8000/api/config && break; sleep 1; done
-          curl -fsS localhost:8000/ | grep -q "Sidequest Sniper"
+          curl -fsS localhost:8000/ | grep -q "Frequent Flyer"
       - if: failure()
-        run: docker logs sniper
+        run: docker logs flyer

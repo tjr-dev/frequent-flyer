@@ -13,7 +13,9 @@ EXTRA_RUN = 3       # searches for a "check now" after today's run already happe
 
 DEFAULT_SETTINGS = {
     "hub": "",
+    "hub_name": "",
     "currency": "USD",
+    "theme": "midnight",
     "ntfy": {"server": "https://ntfy.sh", "topic": ""},
     "prefs": dict(flights.DEFAULT_PREFS),
     "availability": dict(planner.DEFAULT_AVAILABILITY),
@@ -173,7 +175,7 @@ def _run(user_id, kind, today, log):
 
 
 def scheduler(stop: threading.Event, every: int = 300, log=print) -> None:
-    """Once a day after SNIPER_RUN_HOUR (server time), run everyone who has a key and hasn't run today."""
+    """Once a day after FLYER_RUN_HOUR (server time), run everyone who has a key and hasn't run today."""
     while not stop.is_set():
         try:
             now = dt.datetime.now()
@@ -186,7 +188,7 @@ def scheduler(stop: threading.Event, every: int = 300, log=print) -> None:
                     if stop.is_set():
                         break
                     s = run_user(uid, "daily", log=log)
-                    log(f"[sniper] user {uid}: {s.get('searches', 0)} searches, {s.get('alerts', 0)} alerts"
+                    log(f"[flyer] user {uid}: {s.get('searches', 0)} searches, {s.get('alerts', 0)} alerts"
                         + (f" ({s['error']})" if s.get("error") else ""))
         except Exception:
             log(traceback.format_exc())
