@@ -31,7 +31,7 @@ Files for every computer are on **[the latest release](https://github.com/tjr-de
 
 #### Mac
 
-The easiest way is one line in **Terminal** (it picks the right version for your Mac, installs it in Applications, and opens it):
+The easiest way is one line in **Terminal** (it picks the right version for your Mac, installs it in Applications, and opens it, with no security prompt):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tjr-dev/frequent-flyer/main/install.sh | bash
@@ -39,7 +39,7 @@ curl -fsSL https://raw.githubusercontent.com/tjr-dev/frequent-flyer/main/install
 
 Run it again any time to update. Your trips and settings are kept.
 
-Prefer to download the zip yourself? Unzip it and drag **Frequent Flyer** into Applications. Because the app isn't notarized by Apple yet, the first time you open it macOS says *"Apple cannot check it for malicious software"*. To open it anyway:
+Prefer to download the zip yourself? Unzip it and drag **Frequent Flyer** into Applications. The app isn't notarized by Apple (that costs $99 a year), so the first time you open it macOS says *"Apple cannot check it for malicious software"*. To open it anyway:
 - **macOS 14 Sonoma or earlier:** Control-click (or right-click) the app → **Open** → **Open**.
 - **macOS 15 Sequoia or later:** click **Done**, open **System Settings → Privacy & Security**, scroll down, click **Open Anyway** and confirm.
 
@@ -149,7 +149,7 @@ The tests never touch the network. The code is laid out like this:
 - `flyer/desktop.py`: the desktop app (window, background engine, start at login)
 - `flyer/static/`: the GUI (plain JS, no build step). `airports.json` comes from [OurAirports](https://ourairports.com/data/) (public domain): airports with scheduled passenger service.
 
-**Building the app:** `pip install pyinstaller && pyinstaller packaging/flyer.spec` builds it for the computer you're on. `python packaging/make_icons.py` rebuilds the app icons from `flyer/static/icon.svg` (macOS). Mac signing and notarization: [docs/macos-signing.md](docs/macos-signing.md). To release, push a tag like `v0.3.0`. GitHub Actions builds all four downloads, smoke-tests each one, and attaches them to a release.
+**Building the app:** `pip install pyinstaller && pyinstaller packaging/flyer.spec` builds it for the computer you're on. `python packaging/make_icons.py` rebuilds the app icons from `flyer/static/icon.svg` (macOS). To release, push a tag like `v0.3.0`. GitHub Actions builds all four downloads, smoke-tests each one, and attaches them to a release.
 
 Not affiliated with Google, SerpApi or ntfy. Fares change constantly, so always confirm on the airline's site before you book.
 

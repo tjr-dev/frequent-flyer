@@ -28,8 +28,6 @@ jobs:
     env:
       FLYER_DATA: ${{ github.workspace }}/smoke-data
       PORT: "8790"
-      # Mac signing + notarization switches on once these repo secrets exist (see docs/macos-signing.md).
-      HAS_APPLE_ID: ${{ secrets.MACOS_CERT_P12 != '' && secrets.APPLE_APP_PASSWORD != '' }}
     defaults:
       run:
         shell: bash
@@ -40,36 +38,6 @@ jobs:
           python-version: "3.12"
       - run: pip install --only-binary cryptography -r requirements.txt pyinstaller ${{ matrix.pin }}
       - run: pyinstaller packaging/flyer.spec --noconfirm
-
-      - name: Sign and notarize (Mac, when Apple Developer ID secrets are set)
-        if: runner.os == 'macOS' && env.HAS_APPLE_ID == 'true'
-        env:
-          MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
-          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: |
-          KC="$RUNNER_TEMP/sign.keychain-db"; KP="$(openssl rand -hex 16)"
-          echo "$MACOS_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$KP" "$KC"
-          security set-keychain-settings -lut 21600 "$KC"
-          security unlock-keychain -p "$KP" "$KC"
-          security import "$RUNNER_TEMP/cert.p12" -P "$MACOS_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KP" "$KC" >/dev/null
-          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
-          ID="$(security find-identity -v -p codesigning "$KC" | grep 'Developer ID Application' | head -1 | sed -E 's/.*"(.*)"/\1/')"
-          APP="dist/Frequent Flyer.app"
-          # Sign every Mach-O file inside first, then the bundle, with the hardened runtime.
-          find "$APP/Contents" -type f -print0 | while IFS= read -r -d '' f; do
-            if file -b "$f" | grep -q Mach-O; then codesign --force --timestamp --options runtime --entitlements packaging/entitlements.plist -s "$ID" "$f"; fi
-          done
-          codesign --force --timestamp --options runtime --entitlements packaging/entitlements.plist -s "$ID" "$APP"
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
-          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-          xcrun stapler staple "$APP"
-          spctl --assess --type execute --verbose "$APP"
 
       - name: Smoke test
         run: |
