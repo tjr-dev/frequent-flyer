@@ -131,6 +131,14 @@ a.list-row:hover, .list-row.click:hover { background: var(--hover); cursor: poin
 .fare.deal .f-price { color: var(--deal); }
 .f-book { font-size: 12.5px; color: var(--muted); text-decoration: none; white-space: nowrap; }
 .f-book:hover { color: var(--ink); }
+.f-price small.from { display: inline; margin-right: 4px; font-size: 11px; }
+.fdates { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 14px 12px 72px; margin-top: -2px; }
+.dchip { display: inline-flex; align-items: center; gap: 7px; height: 24px; padding: 0 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); font-size: 12px; color: var(--muted); text-decoration: none; white-space: nowrap; }
+.dchip b { font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
+a.dchip:hover { border-color: var(--line-2); color: var(--ink); background: var(--hover); }
+.dchip.best { border-color: var(--line-2); }
+.dchip.deal { border-color: color-mix(in srgb, var(--deal) 40%, transparent); }
+.dchip.deal b { color: var(--deal); }
 .spark { width: 72px; height: 22px; display: block; }
 .spark path { fill: none; stroke: var(--faint); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 .spark circle { fill: var(--ink); }
@@ -273,6 +281,7 @@ details.more > summary:hover { color: var(--ink); }
   .toc { display: none; }
   .fare .f-spark { display: none; }
   .fare { grid-template-columns: 40px minmax(0, 1fr) 68px auto; }
+  .fdates { padding-left: 68px; }
 }
 @media (max-width: 720px) {
   .layout { grid-template-columns: 1fr; }
@@ -288,6 +297,7 @@ details.more > summary:hover { color: var(--ink); }
   .stats > div { padding: 10px; }
   .fare { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; }
   .fare .code { display: none; }
+  .fdates { padding-left: 14px; }
   .stats .x { display: none; }
   .trip-row .t-sum { display: none; }
 }

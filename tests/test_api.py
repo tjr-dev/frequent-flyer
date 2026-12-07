@@ -108,6 +108,30 @@ class Api(unittest.TestCase):
         self.assertEqual(self.c.delete(f"/api/trips/{tid}", headers=H).status_code, 200)
         self.assertFalse([c for c in self.c.get("/api/board").json()["cards"] if c["name"] == "Oahu"])
 
+    def test_offline_run_is_retried_later(self):
+        self.signup()
+        self.c.put("/api/settings", json={"hub": "LAX"}, headers=H)
+        self.c.post("/api/trips", json={"name": "CDMX", "to": "MEX", "kind": "flex", "target": 250}, headers=H)
+        with mock.patch.object(flights, "account", return_value={"left": 200, "renews": None, "plan": "Free", "per_month": 250}):
+            self.c.put("/api/key", json={"key": KEY}, headers=H)
+        import urllib.error
+        with mock.patch.object(flights, "account", side_effect=urllib.error.URLError("offline")):
+            s = runner.run_user(1, "daily")
+        self.assertIn("Couldn't reach", s["error"])
+        with db.conn() as c:
+            self.assertIsNone(c.execute("SELECT last_run FROM users WHERE id=1").fetchone()[0])   # not counted as today's run
+        # Online for the quota check, but searches keep failing: stop early, still not counted.
+        with mock.patch.object(flights, "account", return_value={"left": 200, "renews": None, "plan": "Free", "per_month": 250}), \
+             mock.patch.object(flights, "search", side_effect=flights.Offline("couldn't reach SerpApi")) as srch:
+            s = runner.run_user(1, "daily")
+        self.assertEqual(srch.call_count, 1)
+        with db.conn() as c:
+            self.assertIsNone(c.execute("SELECT last_run FROM users WHERE id=1").fetchone()[0])
+
+    def test_desktop_endpoints_hidden_on_server(self):
+        self.assertEqual(self.c.get("/api/app").status_code, 404)
+        self.assertFalse(self.c.get("/api/config").json()["local"])
+
     def test_users_cannot_see_each_other(self):
         self.signup("maya")
         r = self.c.post("/api/trips", json={"name": "Oahu", "to": "HNL", "kind": "flex"}, headers=H).json()
@@ -122,10 +146,6 @@ class Api(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-
-    def test_desktop_endpoints_hidden_on_server(self):
-        self.assertEqual(self.c.get("/api/app").status_code, 404)
-        self.assertFalse(self.c.get("/api/config").json()["local"])
 
 
 class Desktop(unittest.TestCase):
@@ -146,6 +166,15 @@ class Desktop(unittest.TestCase):
             p.stop()
         security._fernet.cache_clear()
         self.tmp.cleanup()
+
+    def test_new_install_starts_at_login(self):
+        from flyer import desktop
+        with mock.patch.object(desktop, "autostart_supported", return_value=True), mock.patch.object(desktop, "set_autostart") as sa:
+            desktop.default_autostart()
+        sa.assert_called_once_with(True)
+        with mock.patch.object(desktop, "autostart_supported", return_value=False), mock.patch.object(desktop, "set_autostart") as sa:
+            desktop.default_autostart()                       # running from source: leave login items alone
+        sa.assert_not_called()
 
     def test_no_sign_in_needed(self):
         self.assertTrue(self.c.get("/api/config").json()["local"])

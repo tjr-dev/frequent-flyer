@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import socket
 import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -20,6 +22,19 @@ except Exception:  # pragma: no cover
 
 class NoResults(RuntimeError):
     """SerpApi answered with an error body (HTTP 200), e.g. "Google Flights hasn't returned any results". Not billed."""
+
+
+class Offline(RuntimeError):
+    """SerpApi couldn't be reached (no network, e.g. just after waking from sleep, or it kept timing out)."""
+
+
+RETRY_WAITS = (5, 20, 45)  # seconds between tries when SerpApi times out or the network is down
+
+
+def network_error(e: BaseException) -> bool:
+    if isinstance(e, urllib.error.HTTPError):
+        return e.code >= 500
+    return isinstance(e, (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError))
 
 
 def get_json(url: str, timeout: int = 60) -> dict:
@@ -54,7 +69,19 @@ def search(key: str, origin: str, dest: str, out: dt.date, back: dt.date, max_st
          "currency": currency, "hl": "en", "gl": "us", "adults": "1", "api_key": key}
     if max_stops is not None and 0 <= max_stops <= 2:
         q["stops"] = str(max_stops + 1)  # SerpApi: 1 nonstop, 2 = at most 1 stop, 3 = at most 2 stops (each way)
-    res = get_json(f"{SERP}/search.json?" + urllib.parse.urlencode(q))
+    url = f"{SERP}/search.json?" + urllib.parse.urlencode(q)
+    # SerpApi keeps finishing a search after we stop waiting and caches it for an hour; cached results are free,
+    # so retrying the same query after a timeout doesn't use another search.
+    for wait in RETRY_WAITS + (None,):
+        try:
+            res = get_json(url, timeout=90)
+            break
+        except Exception as e:
+            if not network_error(e):
+                raise
+            if wait is None:
+                raise Offline(f"couldn't reach SerpApi ({getattr(e, 'reason', None) or e})") from e
+            time.sleep(wait)
     if res.get("error"):
         raise NoResults(res["error"])
     return res

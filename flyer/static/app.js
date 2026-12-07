@@ -287,21 +287,58 @@ function spark(hist) {
   return `<svg class="spark" viewBox="0 0 ${w} ${h}" aria-label="Price history"><path d="M${pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" L")}"/><circle cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="2"/></svg>`;
 }
 
-function fareRow(c) {
-  const bits = [fmtRange(c.out, c.back), c.airline, stopsText(c.stops)].filter(Boolean);
+const shortRange = (a, b) => {
+  const x = D(a), y = D(b);
+  return x.getMonth() === y.getMonth() ? `${MON[x.getMonth()]} ${x.getDate()}–${y.getDate()}` : `${MON[x.getMonth()]} ${x.getDate()} – ${MON[y.getMonth()]} ${y.getDate()}`;
+};
+
+// One row per trip: its cheapest dates up top, every date range it was checked on underneath.
+function groupCards(cards, trips) {
+  const by = new Map();
+  for (const c of cards) {
+    if (!by.has(c.trip_id)) by.set(c.trip_id, []);
+    by.get(c.trip_id).push(c);
+  }
+  const groups = [...by.values()].map((cs) => {
+    cs.sort((x, y) => x.out.localeCompare(y.out));
+    const best = cs.reduce((m, c) => (c.price !== null && (m.price === null || c.price < m.price) ? c : m), cs[0]);
+    return { trip_id: best.trip_id, name: best.name, to: best.to, target: best.target, best, cards: cs, deal: cs.some((c) => c.deal) };
+  });
+  const unchecked = trips.filter((t) => t.want !== "paused" && !by.has(t.id))
+    .map((t) => ({ trip_id: t.id, name: t.name, to: t.to, target: t.target, best: null, cards: [], deal: false }));
+  const rank = (g) => (g.best && g.best.price !== null ? (g.target ? g.best.price / g.target : 2) : 9);
+  groups.sort((x, y) => rank(x) - rank(y));
+  return { groups, unchecked };
+}
+
+function fareGroup(g) {
+  const c = g.best, deals = g.cards.filter((x) => x.deal);
+  if (!c) {
+    return `<div class="fare-group"><div class="fare"><span class="code">${esc(g.to.split(",")[0])}</span>
+      <div style="min-width:0"><div class="f-name">${esc(g.name)}</div><div class="f-sub">Not checked yet</div></div>
+      <span></span><div class="f-price muted">—<small>${g.target ? `target ${money(g.target)}` : "no target"}</small></div><span></span></div></div>`;
+  }
   const hint = [];
   if (c.level) hint.push(`Google: ${c.level}${c.typical_lo ? ` (usually ${money(c.typical_lo)}–${money(c.typical_hi)})` : ""}`);
-  if (c.cheapest) hint.push(`cheapest ${money(c.cheapest)} on ${c.cheapest_airline}`);
+  if (c.cheapest && c.cheapest < c.price) hint.push(`cheapest ${money(c.cheapest)} on ${c.cheapest_airline}`);
   if (c.low && c.low < c.price) hint.push(`lowest seen ${money(c.low)}`);
   hint.push(`checked ${ago(c.checked)}`);
-  return `<div class="fare ${c.deal ? "deal" : ""}" title="${esc(hint.join(" · "))}">
-    <span class="code">${esc(c.to.split(",")[0])}</span>
-    <div style="min-width:0"><div class="f-name">${c.deal ? '<span class="dot deal"></span>' : ""}${esc(c.name)}${c.level === "low" && !c.deal ? '<span class="pill low">low</span>' : ""}</div>
-      <div class="f-sub">${esc(bits.join(" · "))}</div></div>
+  const n = g.cards.length;
+  const sub = [n > 1 ? `${deals.length ? `${deals.length} of ${n}` : n} date${n > 1 ? "s" : ""}${deals.length ? " under target" : " checked"}` : fmtRange(c.out, c.back),
+               c.airline, stopsText(c.stops), c.level === "high" ? "Google: high" : ""].filter(Boolean);
+  const chips = n > 1 ? `<div class="fdates">${g.cards.map((x) => {
+    const tag = x.url ? "a" : "span", cls = `dchip${x.deal ? " deal" : ""}${x === c ? " best" : ""}`;
+    const tip = `${fmtRange(x.out, x.back)}${x.airline ? ` · ${x.airline}` : ""}${x.level ? ` · Google: ${x.level}` : ""} · checked ${ago(x.checked)}`;
+    return `<${tag} class="${cls}" ${x.url ? `href="${esc(x.url)}" target="_blank" rel="noopener"` : ""} title="${esc(tip)}">${esc(shortRange(x.out, x.back))}<b>${money(x.price)}</b></${tag}>`;
+  }).join("")}</div>` : "";
+  return `<div class="fare-group ${g.deal ? "deal" : ""}"><div class="fare ${g.deal ? "deal" : ""}" title="${esc(hint.join(" · "))}">
+    <span class="code">${esc(g.to.split(",")[0])}</span>
+    <div style="min-width:0"><div class="f-name">${g.deal ? '<span class="dot deal"></span>' : ""}${esc(g.name)}${c.level === "low" && !g.deal ? '<span class="pill low">low</span>' : ""}</div>
+      <div class="f-sub">${esc(sub.join(" · "))}</div></div>
     <span class="f-spark">${spark(c.history)}</span>
-    <div class="f-price">${money(c.price)}<small>${c.target ? `target ${money(c.target)}` : "no target"}</small></div>
+    <div class="f-price">${n > 1 ? '<small class="from">from</small>' : ""}${money(c.price)}<small>${g.target ? `target ${money(g.target)}` : "no target"}</small></div>
     ${c.url ? `<a class="f-book" href="${esc(c.url)}" target="_blank" rel="noopener">Book ↗</a>` : "<span></span>"}
-  </div>`;
+  </div>${chips}</div>`;
 }
 
 function setupSteps() {
@@ -325,17 +362,17 @@ async function pageDeals() {
   const steps = setupSteps(), todo = steps.filter((s) => !s[2]).length;
   if (todo === steps.length || (todo && !S.board.cards.length)) {
     page.innerHTML = `<div class="page-head"><div><h1>Welcome to Frequent Flyer</h1>
-      <p>It watches Google Flights for the places you want to go, on the weekends you're free, and pings your phone when a fare is worth grabbing. ${todo} quick step${todo > 1 ? "s" : ""} to go.</p></div></div>${setupList(steps)}`;
+      <p>It watches Google Flights for the places you want to go, on the weekends you're free, and pings your phone when a fare is worth grabbing.${S.me.local ? " It keeps checking in the background, even with this window closed." : ""} ${todo} quick step${todo > 1 ? "s" : ""} to go.</p></div></div>${setupList(steps)}`;
     return;
   }
-  const b = S.board, deals = b.cards.filter((c) => c.deal), rest = b.cards.filter((c) => !c.deal);
-  deals.sort((x, y) => x.out.localeCompare(y.out)); rest.sort((x, y) => x.out.localeCompare(y.out));
+  const b = S.board, { groups, unchecked } = groupCards(b.cards, S.trips);
+  const deals = groups.filter((g) => g.deal), rest = groups.filter((g) => !g.deal).concat(unchecked);
   const q = b.quota, per = (q && q.per_month) || 250;
   const nextRun = b.last_run === iso(new Date()) ? `tomorrow after ${b.run_hour}:00` : `today after ${b.run_hour}:00`;
   page.innerHTML = `
     <div class="page-head">
-      <div><h1>${deals.length ? `${deals.length} fare${deals.length > 1 ? "s" : ""} worth grabbing` : "Deals"}</h1>
-      <p>${b.cards.length ? `Watching ${b.cards.length} trip${b.cards.length > 1 ? "s" : ""} & dates. Next check ${nextRun}.` : "Fares show up here after the first check."}</p></div>
+      <div><h1>${deals.length ? `${deals.length} trip${deals.length > 1 ? "s" : ""} under target` : "Deals"}</h1>
+      <p>${groups.length + unchecked.length ? `Watching ${groups.length + unchecked.length} trip${groups.length + unchecked.length > 1 ? "s" : ""}. Next check ${nextRun}.` : "Fares show up here after the first check."}</p></div>
       <button class="btn primary" id="runnow" data-busy="Checking">${I.bolt}Check now</button>
     </div>
     ${todo ? `<div class="section-title">Finish setting up <span class="n">${steps.length - todo}/${steps.length}</span></div>${setupList(steps)}` : ""}
@@ -344,8 +381,8 @@ async function pageDeals() {
       <div><div class="k">Today's budget</div><div class="v">${b.budget} <small>searches</small></div></div>
       <div><div class="k">Last check</div><div class="v">${b.last_run ? ago(b.last_run) : "not yet"} <small class="x">· daily after ${b.run_hour}:00</small></div></div>
     </div>
-    ${deals.length ? `<div class="section-title">Worth grabbing <span class="n">${deals.length}</span></div><div class="list">${deals.map(fareRow).join("")}</div>` : ""}
-    ${rest.length ? `<div class="section-title">Watching <span class="n">${rest.length}</span></div><div class="list">${rest.map(fareRow).join("")}</div>` : ""}
+    ${deals.length ? `<div class="section-title">Worth grabbing <span class="n">${deals.length}</span></div><div class="list">${deals.map(fareGroup).join("")}</div>` : ""}
+    ${rest.length ? `<div class="section-title">Watching <span class="n">${rest.length}</span></div><div class="list">${rest.map(fareGroup).join("")}</div>` : ""}
     ${!b.cards.length && S.trips.length && S.me.key.set ? `<div class="card empty" style="margin-top:16px"><h3>Nothing checked yet</h3><p>Hit <b>Check now</b> to run the first search, or wait for the daily check.</p></div>` : ""}
     ${b.next.length ? `<div class="section-title">Checking next</div><div class="next-list">${b.next.map((n) => `<span class="next-chip"><b>${esc(n.to.split(",")[0])}</b>${esc(n.name)} <span class="muted">${fmtDay(n.out)} → ${fmtDay(n.back)}</span></span>`).join("")}</div>` : ""}
     ${S.runs.length ? `<div class="section-title">Recent checks</div><div class="list log">${S.runs.slice(0, 6).map(runRow).join("")}</div>` : ""}`;

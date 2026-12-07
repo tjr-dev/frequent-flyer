@@ -59,10 +59,13 @@ def fmt_dates(a: dt.date, b: dt.date) -> str:
     return f"{f(a)} → {f(b)}"
 
 
-def refresh_quota(user_id: int, key: str) -> dict | None:
+def refresh_quota(user_id: int, key: str, strict: bool = False) -> dict | None:
+    """Fetch the account's searches left (free). strict: raise flights.Offline if SerpApi can't be reached."""
     try:
         q = flights.account(key)
-    except Exception:
+    except Exception as e:
+        if strict and flights.network_error(e):
+            raise flights.Offline(f"couldn't reach SerpApi ({getattr(e, 'reason', None) or e})") from e
         return None
     q["at"] = dt.datetime.now().isoformat(timespec="seconds")
     with db.conn() as c:
@@ -103,7 +106,13 @@ def _run(user_id, kind, today, log):
             with db.conn() as c:
                 c.execute("UPDATE users SET last_run=? WHERE id=?", (today.isoformat(), user_id))
         return finish()
-    quota = refresh_quota(user_id, key)
+    try:
+        quota = refresh_quota(user_id, key, strict=True)
+    except flights.Offline as e:
+        # Typically just after waking up, before Wi-Fi is back. Don't count the day; the scheduler retries in minutes.
+        log(f"  ! {e}")
+        summary["error"] = "Couldn't reach SerpApi. Will try again soon."
+        return summary if kind == "daily" else finish()
     first_today = u["last_run"] != today.isoformat()
     if kind == "daily" or first_today:
         budget = planner.run_budget(quota and quota["left"], quota and quota["renews"], today,
@@ -124,6 +133,13 @@ def _run(user_id, kind, today, log):
         except flights.NoResults as e:
             summary["lines"].append({"trip": t["name"], "out": a.isoformat(), "back": b.isoformat(), "error": str(e)})
             continue
+        except flights.Offline as e:
+            log(f"  ! {e}; stopping this run")
+            summary["error"] = "Couldn't reach SerpApi. Will try again soon."
+            if kind == "daily" and not summary["searches"]:
+                with db.conn() as c:  # nothing was checked: let the scheduler try again in a few minutes
+                    c.execute("UPDATE users SET last_run=? WHERE id=?", (u["last_run"], user_id))
+            break
         except Exception as e:
             log(f"  ! {t['name']} {a}: {e}")
             summary["lines"].append({"trip": t["name"], "out": a.isoformat(), "back": b.isoformat(), "error": "search failed"})

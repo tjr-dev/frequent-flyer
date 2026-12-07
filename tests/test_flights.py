@@ -60,6 +60,33 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class Timeouts(unittest.TestCase):
+    def test_retries_a_timeout_then_succeeds(self):
+        calls = []
+        def get(url, timeout=60):
+            calls.append(url)
+            if len(calls) < 3:
+                raise TimeoutError("The read operation timed out")
+            return {"best_flights": []}
+        with mock.patch.object(F, "get_json", side_effect=get), mock.patch.object(F.time, "sleep") as sl:
+            self.assertEqual(F.search("k", "LAX", "MEX", A, B), {"best_flights": []})
+        self.assertEqual(len(set(calls)), 1)          # same query each time, so SerpApi serves it from its cache
+        self.assertEqual(sl.call_count, 2)
+
+    def test_gives_up_as_offline(self):
+        import urllib.error
+        with mock.patch.object(F, "get_json", side_effect=urllib.error.URLError("nodename nor servname provided")), \
+             mock.patch.object(F.time, "sleep"):
+            with self.assertRaises(F.Offline):
+                F.search("k", "LAX", "MEX", A, B)
+
+    def test_bad_request_is_not_retried(self):
+        with mock.patch.object(F, "get_json", side_effect=ValueError("bad")) as g, mock.patch.object(F.time, "sleep"):
+            with self.assertRaises(ValueError):
+                F.search("k", "LAX", "MEX", A, B)
+        self.assertEqual(g.call_count, 1)
+
+
 class HttpErrors(unittest.TestCase):
     def test_bad_key_message_comes_through(self):
         import io

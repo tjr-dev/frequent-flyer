@@ -124,6 +124,17 @@ def migrate_autostart() -> None:
         print("autostart migration:", e)
 
 
+def default_autostart() -> None:
+    """New install: start at login, so checks keep happening after a restart without anyone finding the setting.
+    Turned off in Settings → App, it stays off (this only runs when the data folder is new)."""
+    if not autostart_supported():
+        return
+    try:
+        set_autostart(True)
+    except Exception as e:  # never block startup on this
+        print("autostart:", e)
+
+
 # ---------- engine ----------
 def engine_running() -> bool:
     try:
@@ -163,8 +174,11 @@ def run_engine() -> int:
     import uvicorn
     from . import db, runner
     from .app import app
+    fresh = not config.DB_PATH.exists()
     db.init()
     migrate_autostart()
+    if fresh:
+        default_autostart()
     stop = threading.Event()
     threading.Thread(target=runner.scheduler, args=(stop,), daemon=True, name="scheduler").start()
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=config.PORT, log_level="warning", log_config=None))
